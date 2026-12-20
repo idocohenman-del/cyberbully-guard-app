@@ -1,0 +1,303 @@
+import 'package:flutter/foundation.dart';
+
+import '../../models/alert.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+
+/// What the guardian has filtered the alert list down to.
+@immutable
+class AlertFilter {
+  const AlertFilter({
+    this.severities = const {},
+    this.app,
+    this.sender,
+    this.childId,
+    this.unreadOnly = false,
+    this.hideReviewed = false,
+  });
+
+  final Set<Severity> severities; // empty = all
+  final String? app;
+  final String? sender;
+  final String? childId;
+  final bool unreadOnly;
+  final bool hideReviewed; // hide resolved / false positive
+
+  bool get isEmpty =>
+      severities.isEmpty &&
+      app == null &&
+      sender == null &&
+      childId == null &&
+      !unreadOnly &&
+      !hideReviewed;
+
+  int get activeCount =>
+      (severities.isEmpty ? 0 : 1) +
+      (app == null ? 0 : 1) +
+      (sender == null ? 0 : 1) +
+      (childId == null ? 0 : 1) +
+      (unreadOnly ? 1 : 0) +
+      (hideReviewed ? 1 : 0);
+
+  bool matches(Alert a) =>
+      (severities.isEmpty || severities.contains(a.severity)) &&
+      (app == null || a.sourceApp == app) &&
+      (sender == null || a.sender == sender) &&
+      (childId == null || a.childId == childId) &&
+      (!unreadOnly || !a.isRead) &&
+      (!hideReviewed || a.status == AlertStatus.open);
+
+  // Sentinel lets copyWith set nullable fields back to null.
+  static const _keep = Object();
+
+  AlertFilter copyWith({
+    Set<Severity>? severities,
+    Object? app = _keep,
+    Object? sender = _keep,
+    Object? childId = _keep,
+    bool? unreadOnly,
+    bool? hideReviewed,
+  }) =>
+      AlertFilter(
+        severities: severities ?? this.severities,
+        app: identical(app, _keep) ? this.app : app as String?,
+        sender: identical(sender, _keep) ? this.sender : sender as String?,
+        childId: identical(childId, _keep) ? this.childId : childId as String?,
+        unreadOnly: unreadOnly ?? this.unreadOnly,
+        hideReviewed: hideReviewed ?? this.hideReviewed,
+      );
+}
+
+/// Rolling 7-day numbers for the dashboard, computed from loaded alerts.
+/// TODO(api): swap for a server-side GET /alerts/stats once the server pages
+/// alerts, so totals don't depend on how many pages are loaded.
+class WeeklyStats {
+  WeeklyStats({
+    required this.thisWeek,
+    required this.lastWeek,
+    required this.highThisWeek,
+    required this.unread,
+    required this.byCategory,
+    required this.perDay,
+    required this.topApp,
+  });
+
+  final int thisWeek;
+  final int lastWeek;
+  final int highThisWeek;
+  final int unread;
+
+  /// Category -> count over the last 7 days, largest first.
+  final List<MapEntry<String, int>> byCategory;
+
+  /// Oldest -> newest, 7 entries (today last).
+  final List<int> perDay;
+  final String? topApp;
+
+  /// null when there is nothing to compare against.
+  double? get changeVsLastWeek => lastWeek == 0 ? null : (thisWeek - lastWeek) / lastWeek;
+
+  static WeeklyStats from(List<Alert> alerts, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final weekStart = today.subtract(const Duration(days: 6));
+    final prevStart = weekStart.subtract(const Duration(days: 7));
+
+    var thisWeek = 0, lastWeek = 0, high = 0, unread = 0;
+    final cats = <String, int>{};
+    final apps = <String, int>{};
+    final perDay = List<int>.filled(7, 0);
+
+    for (final a in alerts) {
+      if (!a.isRead) unread++;
+      final t = a.timestamp;
+      if (!t.isBefore(weekStart)) {
+        thisWeek++;
+        if (a.severity == Severity.high) high++;
+        for (final c in a.categories) {
+          cats[c] = (cats[c] ?? 0) + 1;
+        }
+        apps[a.sourceApp] = (apps[a.sourceApp] ?? 0) + 1;
+        final day = DateTime(t.year, t.month, t.day).difference(weekStart).inDays;
+        if (day >= 0 && day < 7) perDay[day]++;
+      } else if (!t.isBefore(prevStart)) {
+        lastWeek++;
+      }
+    }
+
+    final byCat = cats.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final topApp = apps.isEmpty
+        ? null
+        : (apps.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+
+    return WeeklyStats(
+      thisWeek: thisWeek,
+      lastWeek: lastWeek,
+      highThisWeek: high,
+      unread: unread,
+      byCategory: byCat,
+      perDay: perDay,
+      topApp: topApp,
+    );
+  }
+}
+
+/// Holds the guardian's alerts, paging, filters and optimistic actions.
+/// Shared by the dashboard and the alerts list so both stay in sync.
+class AlertsController extends ChangeNotifier {
+  static const pageSize = 50;
+  static const _statsWindow = Duration(days: 14);
+  static const _maxAutoPages = 6;
+
+  final List<Alert> _alerts = [];
+  bool _loading = false;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  bool _loadedOnce = false;
+  ApiException? _error;
+  AlertFilter _filter = const AlertFilter();
+  WeeklyStats? _stats;
+
+  List<Alert> get all => List.unmodifiable(_alerts);
+  List<Alert> get visible => _alerts.where(_filter.matches).toList(growable: false);
+  bool get loading => _loading;
+  bool get loadingMore => _loadingMore;
+  bool get hasMore => _hasMore;
+  bool get loadedOnce => _loadedOnce;
+  ApiException? get error => _error;
+  AlertFilter get filter => _filter;
+  WeeklyStats get stats => _stats ??= WeeklyStats.from(_alerts);
+  int get unreadCount => _alerts.where((a) => !a.isRead).length;
+
+  /// Distinct values for the filter sheet, most frequent first.
+  List<String> get apps => _distinct((a) => a.sourceApp);
+  List<String> get senders => _distinct((a) => a.sender);
+
+  List<String> _distinct(String? Function(Alert) key) {
+    final counts = <String, int>{};
+    for (final a in _alerts) {
+      final k = key(a);
+      if (k != null) counts[k] = (counts[k] ?? 0) + 1;
+    }
+    final list = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in list) e.key];
+  }
+
+  void setFilter(AlertFilter f) {
+    _filter = f;
+    notifyListeners();
+  }
+
+  void _changed() {
+    _stats = null;
+    notifyListeners();
+  }
+
+  /// Reloads from the first page. Also pulls enough pages to cover the
+  /// 14 days the dashboard compares (bounded, and a no-op on the current
+  /// server, which returns everything in one response).
+  Future<void> refresh() async {
+    if (_loading) return;
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      var page = await ApiService.getAlerts(limit: pageSize);
+      final fresh = <Alert>[...page.items];
+      var pages = 1;
+      final horizon = DateTime.now().subtract(_statsWindow);
+      while (page.hasMore &&
+          pages < _maxAutoPages &&
+          fresh.isNotEmpty &&
+          fresh.last.timestamp.isAfter(horizon)) {
+        page = await ApiService.getAlerts(limit: pageSize, before: fresh.last.timestamp);
+        final known = fresh.map((a) => a.id).toSet();
+        final added = page.items.where((a) => !known.contains(a.id)).toList();
+        if (added.isEmpty) break;
+        fresh.addAll(added);
+        pages++;
+      }
+      _alerts
+        ..clear()
+        ..addAll(fresh);
+      _hasMore = page.hasMore;
+      _loadedOnce = true;
+    } on ApiException catch (e) {
+      _error = e;
+    } finally {
+      _loading = false;
+      _changed();
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (_loading || _loadingMore || !_hasMore || _alerts.isEmpty) return;
+    _loadingMore = true;
+    notifyListeners();
+    try {
+      final page = await ApiService.getAlerts(limit: pageSize, before: _alerts.last.timestamp);
+      final known = _alerts.map((a) => a.id).toSet();
+      final added = page.items.where((a) => !known.contains(a.id)).toList();
+      _alerts.addAll(added);
+      // No new ids = the server ignored `before`; stop asking.
+      _hasMore = page.hasMore && added.isNotEmpty;
+    } on ApiException {
+      // Keep what we have; the list footer offers a retry.
+      _hasMore = true;
+    } finally {
+      _loadingMore = false;
+      _changed();
+    }
+  }
+
+  Alert? byId(String id) {
+    for (final a in _alerts) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  Future<void> markRead(Alert a) async {
+    if (a.isRead) return;
+    a.isRead = true;
+    _changed();
+    try {
+      await ApiService.markAlertRead(a.id);
+    } on ApiException {
+      a.isRead = false;
+      _changed();
+      rethrow;
+    }
+  }
+
+  Future<void> setStatus(Alert a, AlertStatus status) async {
+    final before = a.status;
+    final wasRead = a.isRead;
+    a.status = status;
+    a.isRead = true;
+    _changed();
+    try {
+      await ApiService.setAlertStatus(a.id, status);
+      if (!wasRead) await ApiService.markAlertRead(a.id);
+    } on ApiException {
+      a.status = before;
+      a.isRead = wasRead;
+      _changed();
+      rethrow;
+    }
+  }
+
+  Future<void> delete(Alert a) async {
+    final index = _alerts.indexOf(a);
+    if (index < 0) return;
+    _alerts.removeAt(index);
+    _changed();
+    try {
+      await ApiService.deleteAlert(a.id);
+    } on ApiException {
+      _alerts.insert(index.clamp(0, _alerts.length), a);
+      _changed();
+      rethrow;
+    }
+  }
+}

@@ -1,78 +1,88 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'firebase_options.dart';
-import 'notification_handler.dart';
-import 'screens/login_screen.dart';
-import 'screens/guardian_home.dart';
 import 'screens/child_home.dart';
+import 'screens/guardian_home.dart';
+import 'screens/login_screen.dart';
+import 'services/api_service.dart';
+import 'services/app_settings.dart';
+import 'services/protection_channel.dart';
+import 'services/server_features.dart';
+import 'services/session.dart';
+import 'theme/app_theme.dart';
 
 @pragma('vm:entry-point')
 Future<void> _backgroundMessageHandler(RemoteMessage message) async {}
 
-void main() async {
+final navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(_backgroundMessageHandler);
-  NotificationHandler.initialize();
+  ProtectionChannel.initialize();
+  await Future.wait([Session.load(), AppSettings.load()]);
+  unawaited(ServerFeatures.load());
+
+  // FCM tokens rotate; keep the server's copy current so guardian pushes arrive.
+  FirebaseMessaging.instance.onTokenRefresh.listen((t) {
+    if (Session.isGuardian) ApiService.updateFcmToken(t).catchError((_) {});
+  });
+
   runApp(const CyberBullyGuardApp());
 }
 
-class CyberBullyGuardApp extends StatelessWidget {
+class CyberBullyGuardApp extends StatefulWidget {
   const CyberBullyGuardApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CyberBully Guard',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
-      home: const _SplashRouter(),
-    );
-  }
+  State<CyberBullyGuardApp> createState() => _CyberBullyGuardAppState();
 }
 
-class _SplashRouter extends StatefulWidget {
-  const _SplashRouter();
+class _CyberBullyGuardAppState extends State<CyberBullyGuardApp> {
+  StreamSubscription<LogoutReason>? _logoutSub;
 
-  @override
-  State<_SplashRouter> createState() => _SplashRouterState();
-}
-
-class _SplashRouterState extends State<_SplashRouter> {
   @override
   void initState() {
     super.initState();
-    _route();
+    // Any 401 anywhere in the app lands here: back to login, with a reason.
+    _logoutSub = Session.onLoggedOut.listen((reason) {
+      navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => LoginScreen(sessionExpired: reason == LogoutReason.sessionExpired),
+        ),
+        (_) => false,
+      );
+    });
   }
 
-  Future<void> _route() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-    final role  = prefs.getString('role');
-
-    if (!mounted) return;
-
-    Widget dest;
-    if (token == null || role == null) {
-      dest = const LoginScreen();
-    } else if (role == 'guardian') {
-      dest = const GuardianHome();
-    } else {
-      dest = const ChildHome();
-    }
-
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => dest));
+  @override
+  void dispose() {
+    _logoutSub?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppSettings.themeMode,
+      builder: (_, mode, __) => MaterialApp(
+        title: 'CyberBully Guard',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: mode,
+        home: !Session.isSignedIn
+            ? const LoginScreen()
+            : Session.isGuardian
+                ? const GuardianHome()
+                : const ChildHome(),
+      ),
     );
   }
 }

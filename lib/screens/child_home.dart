@@ -1,11 +1,21 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../notification_handler.dart';
-import '../services/api_service.dart';
-import 'login_screen.dart';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/api_service.dart';
+import '../services/protection_channel.dart';
+import '../services/server_features.dart';
+import '../services/session.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'child/battery_setup_screen.dart';
+import 'settings_screen.dart';
+
+/// The child's screen. Goal: calm and clear. It says whether protection is
+/// on, what (if anything) needs fixing, and offers a way to ask for help.
+/// It never shows message text or a running count of "bad" messages.
 class ChildHome extends StatefulWidget {
   const ChildHome({super.key});
 
@@ -13,339 +23,547 @@ class ChildHome extends StatefulWidget {
   State<ChildHome> createState() => _ChildHomeState();
 }
 
-class _ChildHomeState extends State<ChildHome>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  static const _channel = MethodChannel('com.cyberbullyguard/notifications');
-
+class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   final _inviteCtrl = TextEditingController();
-  bool    _linked        = false;
-  bool    _joining       = false;
-  bool    _hasPermission = false;
-  String? _familyId;
-  String? _error;
-  int     _detectedCount = 0;
-  StreamSubscription<void>? _bullySub;
 
-  late final AnimationController _pulseCtrl;
-  late final Animation<double>   _pulseAnim;
+  bool? _linked; // null = still checking
+  bool _joining = false;
+  String? _joinError;
+  ProtectionStatus _status = ProtectionStatus.unknown;
+  bool _recentFlag = false; // a message was flagged while the app was open
+  bool _askedBattery = false;
+
+  StreamSubscription<bool>? _verdictSub;
+  StreamSubscription<void>? _statusSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _pulseAnim = Tween<double>(begin: 0.93, end: 1.07).animate(
-      CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-    );
-    _bullySub = NotificationHandler.onBullyDetected.listen((_) {
-      if (mounted) setState(() => _detectedCount++);
+    _verdictSub = ProtectionChannel.onVerdict.listen((flagged) {
+      if (flagged && mounted) setState(() => _recentFlag = true);
     });
-    _checkLinked();
-    _checkPermission();
+    _statusSub = ProtectionChannel.onStatusChanged.listen((_) => _refreshStatus());
+    _init();
   }
 
   @override
   void dispose() {
-    _pulseCtrl.dispose();
-    _bullySub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _verdictSub?.cancel();
+    _statusSub?.cancel();
+    _inviteCtrl.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkPermission();
+    // Back from system settings (permission / battery): re-check. No polling.
+    if (state == AppLifecycleState.resumed) _refreshStatus();
   }
 
-  Future<void> _checkPermission() async {
-    final granted = await _channel.invokeMethod<bool>('checkPermission') ?? false;
-    if (mounted) setState(() => _hasPermission = granted);
-    if (granted) await _channel.invokeMethod('startMonitoring');
+  Future<void> _init() async {
+    // Make sure the native sender has the current token (idempotent).
+    final token = Session.token;
+    if (token != null) await ProtectionChannel.configure(childToken: token);
+    unawaited(ServerFeatures.load().then((_) async {
+      // Re-configure so native learns which optional endpoints exist.
+      final t = Session.token;
+      if (t != null) await ProtectionChannel.configure(childToken: t);
+      if (mounted) setState(() {});
+    }));
+    if (await Session.familyId() != null && mounted) setState(() => _linked = true);
+    await _refreshStatus();
+    await _checkLinked();
   }
 
   Future<void> _checkLinked() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString('family_id');
-    if (cached != null && mounted) {
-      setState(() { _linked = true; _familyId = cached; });
-    }
     try {
-      final status = await ApiService.getChildStatus();
-      if (status != null && mounted) {
-        final fid = status['family_id'] as String;
-        await prefs.setString('family_id', fid);
-        setState(() { _linked = true; _familyId = fid; });
+      final s = await ApiService.getChildStatus();
+      if (!mounted) return;
+      if (s == null) {
+        setState(() => _linked = false);
+      } else {
+        await Session.setFamilyId(s['family_id'] as String);
+        if (mounted) setState(() => _linked = true);
+        _afterLinked();
       }
+    } on ApiException {
+      // Offline: keep the cached answer. If we have none, show the join form.
+      if (mounted && _linked == null) setState(() => _linked = false);
+    }
+  }
+
+  Future<void> _refreshStatus() async {
+    final s = await ProtectionChannel.status();
+    if (mounted) setState(() => _status = s);
+  }
+
+  /// One-time nudges once the child is in a family.
+  void _afterLinked() => unawaited(_requestNotificationPermission());
+
+  /// Needed on Android 13+ for the native "please sign in again" notice.
+  Future<void> _requestNotificationPermission() async {
+    try {
+      await FirebaseMessaging.instance.requestPermission();
     } catch (_) {}
   }
 
   Future<void> _join() async {
-    setState(() { _joining = true; _error = null; });
+    final code = _inviteCtrl.text.trim().toUpperCase();
+    if (code.length < 4) {
+      setState(() => _joinError = 'Enter the code from your guardian\'s app.');
+      return;
+    }
+    setState(() {
+      _joining = true;
+      _joinError = null;
+    });
     try {
-      final data  = await ApiService.joinFamily(_inviteCtrl.text.trim().toUpperCase());
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('family_id', data['family_id'] as String);
-      if (mounted) setState(() { _linked = true; _familyId = data['family_id'] as String; });
-    } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); });
+      final data = await ApiService.joinFamily(code);
+      await Session.setFamilyId(data['family_id'] as String);
+      if (!mounted) return;
+      setState(() => _linked = true);
+      _afterLinked();
+      await _refreshStatus();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _joinError = e.message);
     } finally {
-      if (mounted) setState(() { _joining = false; });
+      if (mounted) setState(() => _joining = false);
     }
   }
 
-  Future<void> _logout() async {
+  Future<void> _enableAccess() async {
+    await ProtectionChannel.openNotificationAccessSettings();
+    _askedBattery = false;
+  }
+
+  static const _kBatteryPromptShown = 'battery_prompt_shown';
+
+  /// Shows the battery explanation automatically once per install; after
+  /// that it stays reachable from the checklist and Settings.
+  Future<void> _maybeOfferBattery() async {
+    if (_askedBattery || _status.batteryExempt || !_status.notificationAccess) return;
+    _askedBattery = true;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
-    ApiService.clearToken();
+    if (prefs.getBool(_kBatteryPromptShown) ?? false) return;
+    await prefs.setBool(_kBatteryPromptShown, true);
     if (!mounted) return;
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const BatterySetupScreen()));
+    await _refreshStatus();
+  }
+
+  /// Keeps anything queued natively: it is sent once the new token arrives.
+  Future<void> _signInAgain() async {
+    if (Session.token != null) {
+      await Session.expire(); // main.dart shows the login screen
+    } else {
+      await Session.logout();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Right after access is granted, explain the battery setting once.
+    if (_linked == true && _status.notificationAccess && !_status.batteryExempt && !_askedBattery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeOfferBattery();
+      });
+    }
+
     return Scaffold(
-      body: Column(
+      appBar: AppBar(
+        title: const Text('CyberBully Guard'),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: switch (_linked) {
+          null => const LoadingView(),
+          false => _buildJoin(context),
+          true => _buildProtected(context),
+        },
+      ),
+    );
+  }
+
+  // ── Linked: protection status ──────────────────────────────────────────────
+
+  Widget _buildProtected(BuildContext context) {
+    final s = _status;
+    final brand = context.brand;
+    final c = context.colors;
+
+    final (IconData icon, String title, String body, Color tint) = s.authExpired
+        ? (
+            Icons.lock_clock_outlined,
+            'Please sign in again',
+            'Your sign-in ran out, so protection is paused. It only takes a moment.',
+            context.severity.medium,
+          )
+        : !s.notificationAccess
+            ? (
+                Icons.shield_outlined,
+                'One step left',
+                'Turn on notification access so CyberBully Guard can look out for you.',
+                context.severity.medium,
+              )
+            : (
+                Icons.verified_user_rounded,
+                'You\'re protected',
+                'If someone sends you something hurtful, your guardian gets a heads-up '
+                    'so they can help. Your chats stay yours.',
+                brand.child,
+              );
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await ProtectionChannel.flushNow();
+        await _refreshStatus();
+        await _checkLinked();
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(Space.lg),
         children: [
-          // ── Teal gradient header ──────────────────────────────────────
-          Container(
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + 12,
-              left: 20,
-              right: 4,
-              bottom: 16,
-            ),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF00897B), Color(0xFF004D40)],
-              ),
-            ),
-            child: Row(
+          const SizedBox(height: Space.lg),
+          Semantics(
+            liveRegion: true,
+            child: Column(
               children: [
-                const Icon(Icons.shield, color: Colors.white, size: 22),
-                const SizedBox(width: 10),
-                const Text(
-                  'Child Monitor',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: tint.withAlpha(36),
+                    shape: BoxShape.circle,
                   ),
+                  child: Icon(icon, size: 64, color: tint),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.white),
-                  onPressed: _logout,
-                  tooltip: 'Logout',
+                const SizedBox(height: Space.lg),
+                Text(title, style: context.text.headlineSmall, textAlign: TextAlign.center),
+                const SizedBox(height: Space.sm),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                  child: Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
           ),
-
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: _linked ? _buildMonitoring() : _buildJoinFamily(),
+          const SizedBox(height: Space.xl),
+          if (s.authExpired)
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: brand.child),
+              onPressed: _signInAgain,
+              child: const Text('Sign in'),
+            )
+          else if (!s.notificationAccess)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: brand.child),
+              onPressed: _enableAccess,
+              icon: const Icon(Icons.settings),
+              label: const Text('Turn on notification access'),
+            ),
+          if (_recentFlag && !s.authExpired) ...[
+            const SizedBox(height: Space.lg),
+            _KindNote(onHelp: _canAskHelp ? _askForHelp : null),
+          ],
+          const SectionHeader('CHECKLIST'),
+          Card(
+            child: Column(
+              children: [
+                _CheckRow(
+                  ok: s.notificationAccess,
+                  title: 'Notification access',
+                  okText: 'On',
+                  fixText: 'Turn on',
+                  onFix: _enableAccess,
+                ),
+                const Divider(),
+                const _CheckRow(ok: true, title: 'Linked to your guardian', okText: 'Linked'),
+                const Divider(),
+                _CheckRow(
+                  ok: s.batteryExempt,
+                  title: 'Works when the phone is resting',
+                  okText: 'On',
+                  fixText: 'Improve',
+                  optional: true,
+                  onFix: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BatterySetupScreen()),
+                    );
+                    await _refreshStatus();
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: Icon(Icons.sync, color: c.onSurfaceVariant),
+                  title: const Text('Last check'),
+                  subtitle: Text(_syncText(s)),
+                ),
+              ],
             ),
           ),
+          if (_canAskHelp && !_recentFlag) ...[
+            const SizedBox(height: Space.xl),
+            OutlinedButton.icon(
+              onPressed: _askForHelp,
+              icon: const Icon(Icons.volunteer_activism_outlined),
+              label: const Text('I need help'),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              'Quietly lets your guardian know you\'d like to talk.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
+            ),
+          ],
+          const SizedBox(height: Space.xl),
         ],
       ),
     );
   }
 
-  Widget _buildMonitoring() {
-    final activeColor = _hasPermission ? Colors.teal : Colors.orange;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Pulsing icon
-        Center(
-          child: AnimatedBuilder(
-            animation: _pulseAnim,
-            builder: (_, child) => Transform.scale(
-              scale: _hasPermission ? _pulseAnim.value : 1.0,
-              child: child,
-            ),
-            child: Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                color: activeColor.withAlpha(25),
-                shape: BoxShape.circle,
-                border: Border.all(color: activeColor.withAlpha(70), width: 2),
-              ),
-              child: Icon(Icons.security, size: 66, color: activeColor),
-            ),
-          ),
-        ),
-        const SizedBox(height: 26),
-
-        Text(
-          _hasPermission ? 'Monitoring Active' : 'Permission Required',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: activeColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _hasPermission
-              ? 'Your guardian will be notified if cyberbullying is detected.'
-              : 'Grant notification access so the app can monitor messages.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 30),
-
-        if (!_hasPermission)
-          FilledButton.icon(
-            onPressed: () => _channel.invokeMethod('openSettings'),
-            icon: const Icon(Icons.settings),
-            label: const Text('Enable Notification Access'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-
-        if (_hasPermission) ...[
-          _StatusCard(
-            icon: Icons.link,
-            color: Colors.teal,
-            label: 'Linked to family',
-            trailing: Text(
-              (_familyId ?? '').length > 8
-                  ? '${(_familyId ?? '').substring(0, 8)}…'
-                  : (_familyId ?? ''),
-              style: TextStyle(fontSize: 12, color: Colors.teal.shade700),
-            ),
-          ),
-          if (_detectedCount > 0) ...[
-            const SizedBox(height: 12),
-            _StatusCard(
-              icon: Icons.warning_amber_rounded,
-              color: Colors.red,
-              label: '$_detectedCount bullying message${_detectedCount > 1 ? 's' : ''} reported',
-              bold: true,
-            ),
-          ],
-        ],
-      ],
-    );
+  String _syncText(ProtectionStatus s) {
+    if (s.queued > 0) {
+      return '${s.queued} waiting for internet. They\'ll be sent automatically.';
+    }
+    if (s.lastSentAt != null) return 'Working · ${relativeTime(s.lastSentAt!)}';
+    if (s.lastHeartbeatAt != null) return 'Checked in ${relativeTime(s.lastHeartbeatAt!)}';
+    return 'Waiting for the first message';
   }
 
-  Widget _buildJoinFamily() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: Colors.teal.shade50,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.teal.shade100, width: 2),
-            ),
-            child: const Icon(Icons.link, size: 54, color: Colors.teal),
+  bool get _canAskHelp => ServerFeatures.has(ServerFeatures.helpRequest);
+
+  Future<void> _askForHelp() async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _HelpSheet(),
+    );
+    if (sent == true && mounted) {
+      showSnack(context, 'Your guardian has been told. You did the right thing.');
+    }
+  }
+
+  // ── Not linked: join a family ──────────────────────────────────────────────
+
+  Widget _buildJoin(BuildContext context) {
+    final brand = context.brand;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Space.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(Space.xl),
+                  decoration: BoxDecoration(color: brand.childContainer, shape: BoxShape.circle),
+                  child: Icon(Icons.family_restroom, size: 56, color: brand.child),
+                ),
+              ),
+              const SizedBox(height: Space.xl),
+              Text('Connect with your guardian',
+                  style: context.text.headlineSmall, textAlign: TextAlign.center),
+              const SizedBox(height: Space.sm),
+              Text(
+                'Ask them for the invite code shown in their app.',
+                textAlign: TextAlign.center,
+                style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: Space.xl),
+              TextField(
+                controller: _inviteCtrl,
+                textCapitalization: TextCapitalization.characters,
+                textAlign: TextAlign.center,
+                style: context.text.titleLarge?.copyWith(letterSpacing: 4),
+                maxLength: 16,
+                decoration: InputDecoration(
+                  labelText: 'Invite code',
+                  hintText: 'AB12CD34',
+                  counterText: '',
+                  errorText: _joinError,
+                  prefixIcon: const Icon(Icons.vpn_key_outlined),
+                ),
+                onSubmitted: (_) => _join(),
+              ),
+              const SizedBox(height: Space.lg),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: brand.child),
+                onPressed: _joining ? null : _join,
+                child: _joining
+                    ? const SizedBox.square(
+                        dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Connect'),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 20),
-        const Text(
-          'Link to Guardian',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Ask your guardian for the invite code from their app.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 32),
-        TextField(
-          controller: _inviteCtrl,
-          decoration: InputDecoration(
-            labelText: 'Invite Code',
-            hintText: 'e.g. AB12CD34',
-            prefixIcon: const Icon(Icons.vpn_key_outlined),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          textCapitalization: TextCapitalization.characters,
-          onSubmitted: (_) => _join(),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _joining ? null : _join,
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.teal,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: _joining
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : const Text('Join Family', style: TextStyle(fontSize: 16)),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _StatusCard extends StatelessWidget {
-  final IconData icon;
-  final Color    color;
-  final String   label;
-  final Widget?  trailing;
-  final bool     bold;
-
-  const _StatusCard({
-    required this.icon,
-    required this.color,
-    required this.label,
-    this.trailing,
-    this.bold = false,
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.ok,
+    required this.title,
+    required this.okText,
+    this.fixText,
+    this.onFix,
+    this.optional = false,
   });
+
+  final bool ok;
+  final String title;
+  final String okText;
+  final String? fixText;
+  final VoidCallback? onFix;
+  final bool optional;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: color.withAlpha(20),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withAlpha(60)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-              ),
+    final good = context.severity.safe;
+    final warn = optional ? context.colors.onSurfaceVariant : context.severity.medium;
+    return ListTile(
+      leading: Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, color: ok ? good : warn),
+      title: Text(title),
+      subtitle: Text(ok ? okText : (optional ? 'Recommended' : 'Needed')),
+      trailing: ok || onFix == null
+          ? null
+          : TextButton(onPressed: onFix, child: Text(fixText ?? 'Fix')),
+    );
+  }
+}
+
+/// Shown after a message was flagged while the child had the app open.
+class _KindNote extends StatelessWidget {
+  const _KindNote({required this.onHelp});
+  final VoidCallback? onHelp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: context.brand.childContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.favorite_outline, color: context.brand.child),
+                const SizedBox(width: Space.sm),
+                Text('You\'re not alone', style: context.text.titleMedium),
+              ],
             ),
+            const SizedBox(height: Space.sm),
+            const Text(
+              'A message you got might have been unkind. Your guardian has been let '
+              'know so they can support you. You haven\'t done anything wrong.',
+            ),
+            if (onHelp != null) ...[
+              const SizedBox(height: Space.md),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonalIcon(
+                  onPressed: onHelp,
+                  icon: const Icon(Icons.volunteer_activism_outlined),
+                  label: const Text('I need help'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HelpSheet extends StatefulWidget {
+  const _HelpSheet();
+
+  @override
+  State<_HelpSheet> createState() => _HelpSheetState();
+}
+
+class _HelpSheetState extends State<_HelpSheet> {
+  final _note = TextEditingController();
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ApiService.sendHelpRequest(note: _note.text);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          Space.xl, 0, Space.xl, MediaQuery.viewInsetsOf(context).bottom + Space.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Ask your guardian for help', style: context.text.titleLarge),
+          const SizedBox(height: Space.sm),
+          const Text('They\'ll get a notification that you\'d like to talk. '
+              'You can add a short note if you want.'),
+          const SizedBox(height: Space.lg),
+          TextField(
+            controller: _note,
+            maxLength: 200,
+            maxLines: 3,
+            minLines: 2,
+            decoration: const InputDecoration(hintText: 'Optional note'),
           ),
-          if (trailing != null) trailing!,
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm),
+              child: Text(_error!, style: TextStyle(color: context.colors.error)),
+            ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: context.brand.child),
+            onPressed: _sending ? null : _send,
+            child: _sending
+                ? const SizedBox.square(
+                    dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Send'),
+          ),
         ],
       ),
     );

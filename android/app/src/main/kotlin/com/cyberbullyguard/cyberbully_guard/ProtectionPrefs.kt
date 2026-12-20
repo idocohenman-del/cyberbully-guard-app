@@ -1,0 +1,122 @@
+package com.cyberbullyguard.cyberbully_guard
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+
+/**
+ * Native configuration and health state of the protection pipeline.
+ *
+ * Holds the server URL and the child's token (handed over from Dart through
+ * the "configure" channel call) so the listener can send with the Flutter UI
+ * closed. Never holds message text: queued messages live in [MessageQueue].
+ */
+object ProtectionPrefs {
+    private const val FILE = "cbg_native"
+
+    private const val K_BASE_URL = "base_url"
+    private const val K_TOKEN = "token"
+    private const val K_BATCH = "batch_supported"
+    private const val K_HEARTBEAT = "heartbeat_supported"
+    private const val K_AUTH_EXPIRED = "auth_expired"
+    private const val K_AUTH_NOTIFIED = "auth_notified"
+    private const val K_NOT_LINKED = "not_linked"
+    private const val K_LAST_SENT = "last_sent_at"
+    private const val K_LAST_HEARTBEAT = "last_heartbeat_at"
+    private const val K_LISTENER = "listener_connected"
+    private const val K_SENT_COUNT = "sent_since_heartbeat"
+
+    private fun p(ctx: Context): SharedPreferences =
+        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun baseUrl(ctx: Context): String? = p(ctx).getString(K_BASE_URL, null)
+    fun token(ctx: Context): String? = p(ctx).getString(K_TOKEN, null)
+    fun isConfigured(ctx: Context): Boolean = baseUrl(ctx) != null && token(ctx) != null
+
+    fun batchSupported(ctx: Context): Boolean = p(ctx).getBoolean(K_BATCH, false)
+    fun setBatchSupported(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean(K_BATCH, v).apply()
+    fun heartbeatSupported(ctx: Context): Boolean = p(ctx).getBoolean(K_HEARTBEAT, false)
+
+    /** Returns true if the token changed (a fresh sign-in). */
+    fun configure(
+        ctx: Context,
+        baseUrl: String,
+        token: String,
+        batch: Boolean,
+        heartbeat: Boolean,
+    ): Boolean {
+        val changed = token != token(ctx)
+        p(ctx).edit().apply {
+            putString(K_BASE_URL, baseUrl.trimEnd('/'))
+            putString(K_TOKEN, token)
+            putBoolean(K_BATCH, batch)
+            putBoolean(K_HEARTBEAT, heartbeat)
+            if (changed) {
+                putBoolean(K_AUTH_EXPIRED, false)
+                putBoolean(K_AUTH_NOTIFIED, false)
+                putBoolean(K_NOT_LINKED, false)
+            }
+        }.apply()
+        return changed
+    }
+
+    fun clear(ctx: Context) = p(ctx).edit().clear().apply()
+
+    fun authExpired(ctx: Context) = p(ctx).getBoolean(K_AUTH_EXPIRED, false)
+    fun setAuthExpired(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean(K_AUTH_EXPIRED, v).apply()
+
+    /** True only the first time it is called after an expiry (one notice per expiry). */
+    fun takeAuthNotice(ctx: Context): Boolean {
+        if (p(ctx).getBoolean(K_AUTH_NOTIFIED, false)) return false
+        p(ctx).edit().putBoolean(K_AUTH_NOTIFIED, true).apply()
+        return true
+    }
+
+    fun notLinked(ctx: Context) = p(ctx).getBoolean(K_NOT_LINKED, false)
+    fun setNotLinked(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean(K_NOT_LINKED, v).apply()
+
+    fun lastSentAt(ctx: Context) = p(ctx).getLong(K_LAST_SENT, 0L)
+    fun markSent(ctx: Context, count: Int) {
+        val prefs = p(ctx)
+        prefs.edit()
+            .putLong(K_LAST_SENT, System.currentTimeMillis())
+            .putInt(K_SENT_COUNT, prefs.getInt(K_SENT_COUNT, 0) + count)
+            .apply()
+    }
+
+    fun sentSinceHeartbeat(ctx: Context) = p(ctx).getInt(K_SENT_COUNT, 0)
+    fun lastHeartbeatAt(ctx: Context) = p(ctx).getLong(K_LAST_HEARTBEAT, 0L)
+    fun markHeartbeat(ctx: Context) = p(ctx).edit()
+        .putLong(K_LAST_HEARTBEAT, System.currentTimeMillis())
+        .putInt(K_SENT_COUNT, 0)
+        .apply()
+
+    fun listenerConnected(ctx: Context) = p(ctx).getBoolean(K_LISTENER, false)
+    fun setListenerConnected(ctx: Context, v: Boolean) =
+        p(ctx).edit().putBoolean(K_LISTENER, v).apply()
+
+    // ── Live system checks (cheap, no I/O beyond a settings read) ───────────
+
+    fun notificationAccess(ctx: Context): Boolean {
+        val flat = Settings.Secure.getString(
+            ctx.contentResolver, "enabled_notification_listeners"
+        ) ?: return false
+        val cn = ComponentName(ctx, NotificationService::class.java)
+        return flat.split(':').any {
+            ComponentName.unflattenFromString(it) == cn
+        }
+    }
+
+    fun batteryExempt(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }
+
+    fun appVersion(ctx: Context): String = runCatching {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+    }.getOrDefault("?")
+}

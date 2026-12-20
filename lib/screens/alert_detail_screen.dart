@@ -1,214 +1,316 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
+import '../models/alert.dart';
 import '../services/api_service.dart';
+import '../services/server_features.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'guardian/alerts_controller.dart';
 
 class AlertDetailScreen extends StatefulWidget {
-  final Map<String, dynamic> alert;
-  const AlertDetailScreen({super.key, required this.alert});
+  const AlertDetailScreen({super.key, required this.alert, required this.controller});
+
+  final Alert alert;
+  final AlertsController controller;
 
   @override
   State<AlertDetailScreen> createState() => _AlertDetailScreenState();
 }
 
 class _AlertDetailScreenState extends State<AlertDetailScreen> {
-  late bool _isRead;
+  bool _busy = false;
+
+  Alert get a => widget.alert;
 
   @override
   void initState() {
     super.initState();
-    _isRead = widget.alert['is_read'] as bool? ?? false;
+    // Opening an alert counts as reading it.
+    widget.controller.markRead(a).catchError((_) {});
+  }
+
+  Future<void> _setStatus(AlertStatus status) async {
+    setState(() => _busy = true);
+    try {
+      await widget.controller.setStatus(a, status);
+      if (!mounted) return;
+      showSnack(
+        context,
+        status == AlertStatus.open ? 'Alert reopened' : 'Marked as ${status.label.toLowerCase()}',
+        action: status == AlertStatus.open
+            ? null
+            : SnackBarAction(label: 'Undo', onPressed: () => _setStatus(AlertStatus.open)),
+      );
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete alert?'),
-        content: const Text('The alert and the stored message will be permanently deleted.'),
+        icon: const Icon(Icons.delete_outline),
+        title: const Text('Delete this alert?'),
+        content: const Text(
+            'The alert and the stored message are permanently deleted from the server. '
+            'This cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
-    if (ok != true) return;
-    final deleted = await ApiService.deleteAlert(widget.alert['id'] as String);
-    if (!mounted) return;
-    if (deleted) {
-      Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not delete the alert. Try again.')),
-      );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.controller.delete(a);
+      if (!mounted) return;
+      Navigator.pop(context);
+      showSnack(context, 'Alert deleted');
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showSnack(context, e.message);
+      }
     }
-  }
-
-  Future<void> _markRead() async {
-    await ApiService.markAlertRead(widget.alert['id'] as String);
-    if (mounted) setState(() => _isRead = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final alert     = widget.alert;
-    final prob      = (alert['prob_bully'] as num).toDouble();
-    final probPct   = (prob * 100).toStringAsFixed(1);
-    final timeRaw   = DateTime.tryParse(alert['timestamp'] as String? ?? '');
-    final timeStr   = timeRaw != null ? DateFormat('EEEE, MMM d · HH:mm').format(timeRaw.toLocal()) : '';
-    final childName = alert['child_first_name'] as String? ?? 'Child';
-    final sourceApp = alert['source_app'] as String? ?? 'Unknown app';
-    final message   = alert['message_text'] as String? ?? '';
-    final sender    = alert['sender'] as String?;
-    final severity  = (alert['severity'] as num?)?.toInt() ?? 2;
-    final repeated  = alert['repeated'] == true;
-    final cats      = ((alert['categories'] as List?) ?? const ['bullying']).cast<String>();
-    const catNames  = {
-      'insult': 'Insult', 'exclusion': 'Exclusion', 'threat': 'Threat',
-      'sexual': 'Sexual harassment', 'self_harm': 'Self-harm pressure',
-      'identity_hate': 'Hate speech', 'bullying': 'Bullying',
-    };
-    final sevText   = severity >= 3 ? 'High risk' : severity == 2 ? 'Medium risk' : 'Low risk';
-    final sevColor  = severity >= 3 ? Colors.red : severity == 2 ? Colors.orange : Colors.amber;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) => _build(context),
+    );
+  }
 
-    final Color confColor = prob >= 0.90
-        ? Colors.red
-        : prob >= 0.75
-            ? Colors.orange
-            : Colors.amber;
+  Widget _build(BuildContext context) {
+    final c = context.colors;
+    final sev = a.severity;
+    final time = DateFormat('EEEE, MMM d · HH:mm').format(a.timestamp);
+    final pct = (a.probBully * 100).clamp(0, 100).toStringAsFixed(0);
+    final canReview = ServerFeatures.has(ServerFeatures.alertStatus);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Alert Details'),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
+        title: const Text('Alert'),
+        actions: [
+          IconButton(
+            tooltip: 'Delete alert',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _busy ? null : _delete,
+          ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header card
-            Card(
-              color: Colors.red.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: confColor.withAlpha(30),
-                      child: Text(
-                        '$probPct%',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: confColor, fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            childName,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(sender == null || sender.isEmpty ? sourceApp : '$sourceApp · from $sender',
-                              style: TextStyle(color: Colors.grey.shade700)),
-                          Text(timeStr, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // What kind of bullying, and how serious
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Chip(
-                  label: Text(repeated ? '$sevText · repeated' : sevText,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  backgroundColor: sevColor,
-                ),
-                for (final c in cats) Chip(label: Text(catNames[c] ?? c)),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Confidence bar
-            const Text('Confidence', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: prob,
-                minHeight: 10,
-                backgroundColor: Colors.grey.shade200,
-                valueColor: AlwaysStoppedAnimation<Color>(confColor),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$probPct% bullying confidence',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 20),
-
-            // Message
-            const Text('Detected Message', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: SelectableText(
-                message,
-                style: const TextStyle(fontSize: 15, height: 1.5),
-              ),
-            ),
-            const SizedBox(height: 28),
-
-            if (!_isRead)
-              FilledButton.icon(
-                onPressed: _markRead,
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Mark as Read'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.indigo,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              )
-            else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+      body: ListView(
+        padding: const EdgeInsets.all(Space.lg),
+        children: [
+          // ── Who / where / when ─────────────────────────────────────────
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: Row(
                 children: [
-                  Icon(Icons.check_circle, color: Colors.grey.shade400, size: 18),
-                  const SizedBox(width: 6),
-                  Text('Marked as read', style: TextStyle(color: Colors.grey.shade500)),
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: context.brand.childContainer,
+                    child: Text(
+                      a.childName[0].toUpperCase(),
+                      style: TextStyle(
+                          color: context.brand.child, fontWeight: FontWeight.w700, fontSize: 18),
+                    ),
+                  ),
+                  const SizedBox(width: Space.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(a.childName, style: context.text.titleMedium),
+                        const SizedBox(height: 2),
+                        Text(
+                          a.sender == null ? a.sourceApp : '${a.sourceApp} · from ${a.sender}',
+                          style: context.text.bodyMedium,
+                        ),
+                        Text(time,
+                            style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
-              label: const Text('Delete alert', style: TextStyle(color: Colors.red)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: Colors.red.shade200),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+
+          // ── What kind and how serious ──────────────────────────────────
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              SeverityChip(sev, repeated: a.repeated),
+              for (final cat in a.categories) CategoryChip(cat),
+              if (a.status != AlertStatus.open)
+                Chip(
+                  avatar: Icon(
+                    a.status == AlertStatus.resolved ? Icons.task_alt : Icons.thumb_down_alt_outlined,
+                    size: 16,
+                  ),
+                  label: Text(a.status.label),
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          Container(
+            padding: const EdgeInsets.all(Space.md),
+            decoration: BoxDecoration(
+              color: context.severity.of(sev).withAlpha(28),
+              borderRadius: Radii.card,
+              border: Border(
+                left: BorderSide(color: context.severity.of(sev), width: 4),
               ),
             ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Why ${sev.label.toLowerCase()} severity', style: context.text.labelLarge),
+                const SizedBox(height: Space.xs),
+                Text(sev.explanation, style: context.text.bodyMedium),
+                if (a.repeated) ...[
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    'Raised one level because this sender has been flagged '
+                    'several times in the last 24 hours.',
+                    style: context.text.bodySmall,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.xl),
+
+          // ── The message ────────────────────────────────────────────────
+          Text('Message', style: context.text.titleSmall),
+          const SizedBox(height: Space.sm),
+          Container(
+            padding: const EdgeInsets.all(Space.lg),
+            decoration: BoxDecoration(
+              color: c.surfaceContainerHighest.withAlpha(120),
+              borderRadius: Radii.card,
+            ),
+            child: SelectableText(
+              a.messageText.isEmpty ? '(no text stored)' : a.messageText,
+              style: context.text.bodyLarge?.copyWith(height: 1.45),
+            ),
+          ),
+          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              Text('Model confidence', style: context.text.labelMedium),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: a.probBully.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: c.surfaceContainerHighest,
+                    color: c.primary,
+                    semanticsLabel: 'Model confidence',
+                    semanticsValue: '$pct percent',
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.md),
+              Text('$pct%', style: context.text.labelLarge),
+            ],
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            'The model can be wrong. If this isn\'t bullying, mark it so the '
+            'detection can be improved.',
+            style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
+          ),
+          const SizedBox(height: Space.xl),
+
+          // ── Actions ────────────────────────────────────────────────────
+          if (canReview) ...[
+            if (a.status == AlertStatus.open) ...[
+              FilledButton.icon(
+                onPressed: _busy ? null : () => _setStatus(AlertStatus.resolved),
+                icon: const Icon(Icons.task_alt),
+                label: const Text('Mark resolved'),
+              ),
+              const SizedBox(height: Space.md),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _setStatus(AlertStatus.falsePositive),
+                icon: const Icon(Icons.thumb_down_alt_outlined),
+                label: const Text('Not bullying (false alarm)'),
+              ),
+            ] else
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _setStatus(AlertStatus.open),
+                icon: const Icon(Icons.undo),
+                label: const Text('Reopen'),
+              ),
+            const SizedBox(height: Space.md),
           ],
-        ),
+          TextButton.icon(
+            onPressed: _busy ? null : _delete,
+            icon: Icon(Icons.delete_outline, color: c.error),
+            label: Text('Delete alert and message', style: TextStyle(color: c.error)),
+          ),
+          const SizedBox(height: Space.xl),
+          _TalkingTips(severity: sev),
+        ],
+      ),
+    );
+  }
+}
+
+class _TalkingTips extends StatelessWidget {
+  const _TalkingTips({required this.severity});
+  final Severity severity;
+
+  @override
+  Widget build(BuildContext context) {
+    final tips = <String>[
+      'Start calm and curious: "I saw something that worried me. Want to talk?"',
+      'Make it clear they are not in trouble.',
+      if (severity == Severity.high)
+        'For threats or self-harm pressure, save evidence and consider the school '
+            'or professional help.',
+      'Agree together on next steps: block, report, or tell a teacher.',
+    ];
+    return Card(
+      child: ExpansionTile(
+        shape: const Border(),
+        leading: const Icon(Icons.forum_outlined),
+        title: const Text('Talking with your child'),
+        childrenPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in tips)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('•  '),
+                  Expanded(child: Text(t)),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
