@@ -31,8 +31,12 @@ class MainActivity : FlutterActivity() {
                         call.argument<Boolean>("batchSupported") ?: false,
                         call.argument<Boolean>("heartbeatSupported") ?: false,
                     )
+                    call.argument<List<String>>("monitoredApps")?.let {
+                        ProtectionPrefs.setMonitoredApps(this, it)
+                    }
                     if (changed) Notices.clearAuth(this)
                     Pipeline.ensureScheduled(this)
+                    Pipeline.heartbeatIfStale(this)
                     ensureListenerBound()
                     Pipeline.flushNow(this)
                     result.success(null)

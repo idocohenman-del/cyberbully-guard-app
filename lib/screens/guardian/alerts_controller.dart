@@ -270,18 +270,24 @@ class AlertsController extends ChangeNotifier {
     }
   }
 
-  Future<void> setStatus(Alert a, AlertStatus status) async {
+  /// Optimistic. [note] is the guardian's own note (null = unchanged);
+  /// [shareText] opts this one message into the retraining set.
+  /// Returns whether the server stored the feedback.
+  Future<bool> setStatus(Alert a, AlertStatus status, {String? note, bool shareText = false}) async {
     final before = a.status;
     final wasRead = a.isRead;
+    final noteBefore = a.guardianNote;
     a.status = status;
     a.isRead = true;
+    if (note != null) a.guardianNote = note.trim().isEmpty ? null : note.trim();
     _changed();
     try {
-      await ApiService.setAlertStatus(a.id, status);
-      if (!wasRead) await ApiService.markAlertRead(a.id);
+      final r = await ApiService.setAlertStatus(a.id, status, note: note, shareText: shareText);
+      return r['feedback_recorded'] == true;
     } on ApiException {
       a.status = before;
       a.isRead = wasRead;
+      a.guardianNote = noteBefore;
       _changed();
       rethrow;
     }

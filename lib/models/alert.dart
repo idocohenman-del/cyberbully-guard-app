@@ -1,8 +1,10 @@
 import '../theme/app_theme.dart';
 
-/// Guardian-side review state of an alert. `open` is the only value the
-/// current server knows; the others need A's status endpoint (see
-/// ServerFeatures.alertStatus). Unknown strings map to [open].
+/// Guardian-side review state of an alert.
+///
+/// The server has four states: new, seen, resolved, false_positive. The app
+/// shows "new" and "seen" as one [open] state (read/unread is [Alert.isRead]).
+/// Sending `open` is the server's "reopen" (stored as seen).
 enum AlertStatus {
   open('open', 'Open'),
   resolved('resolved', 'Resolved'),
@@ -12,8 +14,11 @@ enum AlertStatus {
   final String wire;
   final String label;
 
-  static AlertStatus parse(String? s) =>
-      AlertStatus.values.firstWhere((v) => v.wire == s, orElse: () => AlertStatus.open);
+  static AlertStatus parse(String? s) => switch (s) {
+        'resolved' => AlertStatus.resolved,
+        'false_positive' => AlertStatus.falsePositive,
+        _ => AlertStatus.open, // new / seen / open / missing
+      };
 }
 
 /// Display names for model categories. Categories the app doesn't know yet
@@ -50,6 +55,8 @@ class Alert {
     required this.timestamp,
     required this.isRead,
     required this.status,
+    this.guardianNote,
+    this.scores = const {},
   });
 
   final String id;
@@ -65,6 +72,12 @@ class Alert {
   final DateTime timestamp; // local time
   bool isRead;
   AlertStatus status;
+
+  /// The guardian's own note (<= 200 chars), shared by both guardians.
+  String? guardianNote;
+
+  /// Model probability per flagged category (0..1). Empty on old alerts.
+  final Map<String, double> scores;
 
   String get primaryCategory => categories.isEmpty ? 'bullying' : categories.first;
 
@@ -89,6 +102,14 @@ class Alert {
       timestamp: _parseTime(j['timestamp'] as String?),
       isRead: j['is_read'] == true,
       status: AlertStatus.parse(j['status'] as String?),
+      guardianNote: (j['guardian_note'] as String?)?.trim().isNotEmpty == true
+          ? j['guardian_note'] as String
+          : null,
+      scores: {
+        if (j['scores'] is Map)
+          for (final e in (j['scores'] as Map).entries)
+            if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+      },
     );
   }
 

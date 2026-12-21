@@ -212,3 +212,109 @@ void showSnack(BuildContext context, String message, {SnackBarAction? action}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message), action: action));
 }
+
+// ── Text prompt dialog ───────────────────────────────────────────────────────
+
+/// Asks for one line of text. Returns null on cancel. The dialog owns its
+/// controller, so nothing is disposed while the closing animation still runs.
+Future<String?> promptText(
+  BuildContext context, {
+  required String title,
+  String? body,
+  required String label,
+  String confirmLabel = 'OK',
+  bool obscure = false,
+  bool destructive = false,
+  bool upperCase = false,
+  int maxLength = 128,
+  IconData? icon,
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _PromptDialog(
+        title: title,
+        body: body,
+        label: label,
+        confirmLabel: confirmLabel,
+        obscure: obscure,
+        destructive: destructive,
+        upperCase: upperCase,
+        maxLength: maxLength,
+        icon: icon,
+      ),
+    );
+
+class _PromptDialog extends StatefulWidget {
+  const _PromptDialog({
+    required this.title,
+    required this.body,
+    required this.label,
+    required this.confirmLabel,
+    required this.obscure,
+    required this.destructive,
+    required this.upperCase,
+    required this.maxLength,
+    required this.icon,
+  });
+
+  final String title;
+  final String? body;
+  final String label;
+  final String confirmLabel;
+  final bool obscure;
+  final bool destructive;
+  final bool upperCase;
+  final int maxLength;
+  final IconData? icon;
+
+  @override
+  State<_PromptDialog> createState() => _PromptDialogState();
+}
+
+class _PromptDialogState extends State<_PromptDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return AlertDialog(
+      icon: widget.icon == null
+          ? null
+          : Icon(widget.icon, color: widget.destructive ? c.error : null),
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.body != null) ...[Text(widget.body!), const SizedBox(height: Space.lg)],
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            obscureText: widget.obscure,
+            maxLength: widget.maxLength,
+            textCapitalization:
+                widget.upperCase ? TextCapitalization.characters : TextCapitalization.none,
+            decoration: InputDecoration(labelText: widget.label, counterText: ''),
+            onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          style: widget.destructive
+              ? FilledButton.styleFrom(backgroundColor: c.error, foregroundColor: c.onError)
+              : null,
+          onPressed: () => Navigator.pop(context, widget.obscure ? _ctrl.text : _ctrl.text.trim()),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}

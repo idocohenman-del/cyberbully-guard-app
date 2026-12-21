@@ -102,11 +102,18 @@ class ProtectionChannel {
   }
 
   /// Give the native pipeline what it needs to send on its own.
-  static Future<void> configure({required String childToken}) => _call<void>('configure', {
+  ///
+  /// [childToken] is the phone's device token when paired (see
+  /// ChildProtection), else the child's access token (older servers).
+  /// [monitoredApps]: the guardian's app filter (empty = every supported app;
+  /// null = keep the last known list). Switched-off apps never leave the phone.
+  static Future<void> configure({required String childToken, List<String>? monitoredApps}) =>
+      _call<void>('configure', {
         'baseUrl': kBaseUrl,
         'token': childToken,
         'batchSupported': ServerFeatures.has(ServerFeatures.monitorBatch),
         'heartbeatSupported': ServerFeatures.has(ServerFeatures.heartbeat),
+        if (monitoredApps != null) 'monitoredApps': monitoredApps,
       });
 
   /// Child signed out: stop sending, drop anything queued.

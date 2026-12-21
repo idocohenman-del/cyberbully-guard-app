@@ -10,6 +10,10 @@ enum LogoutReason { userRequested, sessionExpired }
 ///
 /// Keys are unchanged from the original app ('token', 'role', 'user_id',
 /// 'child_token', 'family_id') so existing installs stay signed in.
+///
+/// Round 3: also the rotating refresh token (so a 24 h access token no longer
+/// signs anyone out) and, on a child's phone, the long-lived device token the
+/// native sender uses (so protection never pauses when the access token expires).
 class Session {
   Session._();
 
@@ -18,9 +22,14 @@ class Session {
   static const _kUserId = 'user_id';
   static const _kChildToken = 'child_token';
   static const _kFamilyId = 'family_id';
+  static const _kRefresh = 'refresh_token';
+  static const _kDeviceToken = 'device_token';
+  static const _kDeviceId = 'device_id';
 
   static String? _token;
   static String? _role;
+  static String? _refresh;
+  static String? _userId;
 
   static final _expired = StreamController<LogoutReason>.broadcast();
 
@@ -32,10 +41,14 @@ class Session {
     final p = await SharedPreferences.getInstance();
     _token = p.getString(_kToken);
     _role = p.getString(_kRole);
+    _refresh = p.getString(_kRefresh);
+    _userId = p.getString(_kUserId);
   }
 
   static String? get token => _token;
   static String? get role => _role;
+  static String? get refreshToken => _refresh;
+  static String? get userId => _userId;
   static bool get isGuardian => _role == 'guardian';
   static bool get isSignedIn => _token != null && _role != null;
 
@@ -43,14 +56,61 @@ class Session {
     required String token,
     required String role,
     required String userId,
+    String? refreshToken,
   }) async {
     final p = await SharedPreferences.getInstance();
+    // A different account on this phone: forget the previous one's device pairing.
+    final previous = p.getString(_kUserId);
+    if (previous != null && previous != userId) {
+      await p.remove(_kDeviceToken);
+      await p.remove(_kDeviceId);
+    }
     await p.setString(_kToken, token);
     await p.setString(_kRole, role);
     await p.setString(_kUserId, userId);
     if (role == 'child') await p.setString(_kChildToken, token);
+    if (refreshToken != null) {
+      await p.setString(_kRefresh, refreshToken);
+    } else {
+      await p.remove(_kRefresh); // old server: no refresh token
+    }
     _token = token;
     _role = role;
+    _userId = userId;
+    _refresh = refreshToken;
+  }
+
+  /// After POST /auth/refresh: the new pair replaces the old one (rotation).
+  static Future<void> updateTokens({required String token, String? refreshToken}) async {
+    final p = await SharedPreferences.getInstance();
+    // Store the refresh token FIRST: the old one is already spent on the server.
+    if (refreshToken != null) {
+      await p.setString(_kRefresh, refreshToken);
+      _refresh = refreshToken;
+    }
+    await p.setString(_kToken, token);
+    if (_role == 'child') await p.setString(_kChildToken, token);
+    _token = token;
+  }
+
+  // ── Child phone: device token for the native sender ───────────────────────
+
+  static Future<String?> deviceToken() async =>
+      (await SharedPreferences.getInstance()).getString(_kDeviceToken);
+
+  static Future<String?> deviceId() async =>
+      (await SharedPreferences.getInstance()).getString(_kDeviceId);
+
+  static Future<void> saveDevice({required String token, required String id}) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kDeviceToken, token);
+    await p.setString(_kDeviceId, id);
+  }
+
+  static Future<void> clearDevice() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kDeviceToken);
+    await p.remove(_kDeviceId);
   }
 
   static Future<String?> childToken() async {
@@ -65,13 +125,18 @@ class Session {
       (await SharedPreferences.getInstance()).setString(_kFamilyId, id);
 
   /// Clears the login. Other preferences (theme, privacy toggles) are kept.
-  static Future<void> clear() async {
+  /// [keepDevice]: an expired UI session must not stop protection: the native
+  /// sender keeps its device token, and the next sign-in re-pairs (`replaces`).
+  static Future<void> clear({bool keepDevice = false}) async {
     final p = await SharedPreferences.getInstance();
-    for (final k in [_kToken, _kRole, _kUserId, _kChildToken, _kFamilyId]) {
+    for (final k in [_kToken, _kRole, _kChildToken, _kFamilyId, _kRefresh,
+      if (!keepDevice) ...[_kUserId, _kDeviceToken, _kDeviceId]]) {
       await p.remove(k);
     }
     _token = null;
     _role = null;
+    _refresh = null;
+    if (!keepDevice) _userId = null;
   }
 
   static bool _expiring = false;
@@ -82,7 +147,7 @@ class Session {
     if (_expiring || _token == null) return;
     _expiring = true;
     try {
-      await clear();
+      await clear(keepDevice: true);
       _expired.add(LogoutReason.sessionExpired);
     } finally {
       _expiring = false;

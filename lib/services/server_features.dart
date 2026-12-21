@@ -11,9 +11,7 @@ import '../config.dart';
 /// feature flags the app reads that once (cached 12 h) and only shows buttons
 /// the server can handle. Older servers simply hide the new UI.
 ///
-/// The endpoint paths below are the contracts proposed to App Agent A in
-/// docs/FRONTEND.md. TODO(api): if A's docs/API_CHANGES.md names a different
-/// path, change the constant here — nothing else needs to move.
+/// The paths below match the server's docs/API_CHANGES.md (Round 3 mapping).
 class ServerFeatures {
   ServerFeatures._();
 
@@ -23,9 +21,21 @@ class ServerFeatures {
   static const monitorBatch = 'POST /alerts/monitor/batch';
   static const heartbeat = 'POST /devices/heartbeat';
   static const refreshToken = 'POST /auth/refresh';
+  // v3 / Round 3
+  static const deviceRegister = 'POST /devices/register';
+  static const explain = 'GET /alerts/{alert_id}/explain';
+  static const coach = 'GET /alerts/{alert_id}/coach';
+  static const familySettings = 'GET /family/settings';
+  static const wellbeing = 'GET /reports/wellbeing';
+  static const insights = 'GET /reports/insights';
+  static const checkins = 'POST /checkins';
+  static const checkinsPending = 'GET /checkins/pending';
+  static const guardians = 'GET /family/guardians';
+  static const devices = 'GET /family/devices';
+  static const childConfig = 'GET /family/child-config';
 
-  static const _kCache = 'server_features_v1';
-  static const _kCacheAt = 'server_features_at_v1';
+  static const _kCache = 'server_features_v2';
+  static const _kCacheAt = 'server_features_at_v2';
   static const _ttl = Duration(hours: 12);
 
   static Set<String> _routes = const {};

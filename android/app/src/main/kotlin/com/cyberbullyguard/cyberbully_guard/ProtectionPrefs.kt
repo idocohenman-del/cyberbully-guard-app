@@ -28,6 +28,7 @@ object ProtectionPrefs {
     private const val K_LAST_HEARTBEAT = "last_heartbeat_at"
     private const val K_LISTENER = "listener_connected"
     private const val K_SENT_COUNT = "sent_since_heartbeat"
+    private const val K_MONITORED = "monitored_apps"   // guardian's filter, lower-case app names
 
     private fun p(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -63,7 +64,30 @@ object ProtectionPrefs {
         return changed
     }
 
-    fun clear(ctx: Context) = p(ctx).edit().clear().apply()
+    fun clear(ctx: Context) {
+        monitoredCache = null
+        p(ctx).edit().clear().apply()
+    }
+
+    // ── Guardian's app filter (from /family/child-config and the heartbeat reply) ──
+    // Empty = every supported app. Checked before anything is queued, so a
+    // switched-off app's messages never leave the phone.
+    @Volatile private var monitoredCache: Set<String>? = null
+
+    fun monitoredApps(ctx: Context): Set<String> =
+        monitoredCache ?: (p(ctx).getStringSet(K_MONITORED, null)?.toSet() ?: emptySet())
+            .also { monitoredCache = it }
+
+    fun setMonitoredApps(ctx: Context, apps: Collection<String>) {
+        val clean = apps.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        monitoredCache = clean
+        p(ctx).edit().putStringSet(K_MONITORED, clean).apply()
+    }
+
+    fun isAppMonitored(ctx: Context, appLabel: String): Boolean {
+        val set = monitoredApps(ctx)
+        return set.isEmpty() || appLabel.trim().lowercase() in set
+    }
 
     fun authExpired(ctx: Context) = p(ctx).getBoolean(K_AUTH_EXPIRED, false)
     fun setAuthExpired(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean(K_AUTH_EXPIRED, v).apply()

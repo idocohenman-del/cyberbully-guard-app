@@ -15,7 +15,15 @@ class ChildrenTab extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.onRefresh,
+    this.onCheckin,
+    this.onRotateInvite,
   });
+
+  /// Send a check-in to this child (null = the server has no check-ins).
+  final void Function(String childId)? onCheckin;
+
+  /// New invite code (null = not supported). Children already linked stay.
+  final Future<void> Function()? onRotateInvite;
 
   final String? inviteCode;
   final List<ChildSummary> linked;
@@ -37,10 +45,40 @@ class ChildrenTab extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 120),
         children: [
           if (inviteCode != null) _InviteCard(code: inviteCode!),
+          if (inviteCode != null && onRotateInvite != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsets.only(right: Space.lg),
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Make a new invite code?'),
+                        content: const Text('The old code stops working. Children already linked stay linked.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                          FilledButton.tonal(onPressed: () => Navigator.pop(ctx, true), child: const Text('New code')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await onRotateInvite!();
+                  },
+                  icon: const Icon(Icons.autorenew, size: 18),
+                  label: const Text('New code'),
+                ),
+              ),
+            ),
           const _HowItWorks(),
           if (linked.isNotEmpty) ...[
             const SectionHeader('LINKED CHILDREN'),
-            for (final c in linked) _LinkedTile(child: c, onChanged: onRefresh),
+            for (final c in linked)
+              _LinkedTile(
+                child: c,
+                onChanged: onRefresh,
+                onCheckin: onCheckin == null ? null : () => onCheckin!(c.id),
+              ),
           ],
           if (registered.isNotEmpty) ...[
             const SectionHeader('REGISTERED PROFILES'),
@@ -146,9 +184,10 @@ class _HowItWorks extends StatelessWidget {
 }
 
 class _LinkedTile extends StatelessWidget {
-  const _LinkedTile({required this.child, required this.onChanged});
+  const _LinkedTile({required this.child, required this.onChanged, this.onCheckin});
   final ChildSummary child;
   final Future<void> Function() onChanged;
+  final VoidCallback? onCheckin;
 
   Future<void> _remove(BuildContext context) async {
     final name = child.name.isEmpty ? 'this child' : child.name;
@@ -191,13 +230,35 @@ class _LinkedTile extends StatelessWidget {
             ),
           ),
           title: Text(child.name.isEmpty ? 'Child' : child.name),
-          subtitle: Text(child.lastSeen == null
-              ? 'Linked'
-              : 'Last check-in ${relativeTime(child.lastSeen!)}'),
-          trailing: IconButton(
-            icon: const Icon(Icons.person_remove_outlined),
-            tooltip: 'Remove from family',
-            onPressed: () => _remove(context),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(child.protection.state != 'unknown'
+                  ? child.protection.label
+                  : child.lastSeen == null
+                      ? 'Linked'
+                      : 'Phone checked in ${relativeTime(child.lastSeen!)}'),
+              for (final r in child.protection.reasons.take(2))
+                if (child.protection.state != 'on')
+                  Text(r, style: context.text.bodySmall),
+            ],
+          ),
+          isThreeLine: child.protection.state != 'on' && child.protection.reasons.isNotEmpty,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onCheckin != null)
+                IconButton(
+                  icon: const Icon(Icons.waving_hand_outlined),
+                  tooltip: 'Send a check-in',
+                  onPressed: onCheckin,
+                ),
+              IconButton(
+                icon: const Icon(Icons.person_remove_outlined),
+                tooltip: 'Remove from family',
+                onPressed: () => _remove(context),
+              ),
+            ],
           ),
         ),
       ),

@@ -4,7 +4,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/family.dart';
 import '../services/api_service.dart';
+import '../services/child_protection.dart';
 import '../services/protection_channel.dart';
 import '../services/server_features.dart';
 import '../services/session.dart';
@@ -35,6 +37,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
 
   StreamSubscription<bool>? _verdictSub;
   StreamSubscription<void>? _statusSub;
+  StreamSubscription<RemoteMessage>? _pushSub;
+  List<PendingCheckIn> _pending = const [];
 
   @override
   void initState() {
@@ -44,6 +48,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       if (flagged && mounted) setState(() => _recentFlag = true);
     });
     _statusSub = ProtectionChannel.onStatusChanged.listen((_) => _refreshStatus());
+    // A guardian's check-in arrived while the app is open: show it (no polling).
+    _pushSub = FirebaseMessaging.onMessage.listen((_) => _loadPending());
     _init();
   }
 
@@ -52,6 +58,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _verdictSub?.cancel();
     _statusSub?.cancel();
+    _pushSub?.cancel();
     _inviteCtrl.dispose();
     super.dispose();
   }
@@ -59,18 +66,18 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back from system settings (permission / battery): re-check. No polling.
-    if (state == AppLifecycleState.resumed) _refreshStatus();
+    if (state == AppLifecycleState.resumed) {
+      _refreshStatus();
+      _loadPending();
+    }
   }
 
   Future<void> _init() async {
-    // Make sure the native sender has the current token (idempotent).
-    final token = Session.token;
-    if (token != null) await ProtectionChannel.configure(childToken: token);
-    unawaited(ServerFeatures.load().then((_) async {
-      // Re-configure so native learns which optional endpoints exist.
-      final t = Session.token;
-      if (t != null) await ProtectionChannel.configure(childToken: t);
+    // Pair this phone if needed (device token) and hand the native sender its
+    // token, app filter and the optional endpoints the server has. Idempotent.
+    unawaited(ChildProtection.syncNative().then((_) {
       if (mounted) setState(() {});
+      _loadPending();
     }));
     if (await Session.familyId() != null && mounted) setState(() => _linked = true);
     await _refreshStatus();
@@ -87,6 +94,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
         await Session.setFamilyId(s['family_id'] as String);
         if (mounted) setState(() => _linked = true);
         _afterLinked();
+        unawaited(_loadPending());
       }
     } on ApiException {
       // Offline: keep the cached answer. If we have none, show the join form.
@@ -97,6 +105,45 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   Future<void> _refreshStatus() async {
     final s = await ProtectionChannel.status();
     if (mounted) setState(() => _status = s);
+  }
+
+  Future<void> _loadPending() async {
+    if (_linked != true || !ServerFeatures.has(ServerFeatures.checkinsPending)) return;
+    try {
+      final p = await ApiService.pendingCheckins();
+      if (mounted) setState(() => _pending = p);
+    } on ApiException {
+      // Offline: try again next time the app opens.
+    }
+  }
+
+  Future<void> _reply(PendingCheckIn c, String response) async {
+    try {
+      final notified = await ApiService.replyCheckin(c.id, response);
+      if (!mounted) return;
+      setState(() => _pending = _pending.where((p) => p.id != c.id).toList());
+      showSnack(
+        context,
+        switch (response) {
+          'ok' => 'Sent. ${c.from} will be glad to hear it.',
+          'talk' => 'Sent. ${c.from} knows you\'d like to talk.',
+          _ => notified > 0
+              ? '${c.from} has been told. You did the right thing.'
+              : 'Sent, but ${c.from}\'s phone may not get a notification. Call them or tell an adult you trust.',
+        },
+      );
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    }
+  }
+
+  Future<void> _sayOk() async {
+    try {
+      await ApiService.sendOkSignal();
+      if (mounted) showSnack(context, 'Your guardian will see that you\'re OK.');
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    }
   }
 
   /// One-time nudges once the child is in a family.
@@ -125,6 +172,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() => _linked = true);
       _afterLinked();
+      // Now that the phone belongs to a family it can be paired.
+      await ChildProtection.syncNative();
       await _refreshStatus();
     } on ApiException catch (e) {
       if (mounted) setState(() => _joinError = e.message);
@@ -206,7 +255,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
         ? (
             Icons.lock_clock_outlined,
             'Please sign in again',
-            'Your sign-in ran out, so protection is paused. It only takes a moment.',
+            'Protection on this phone is paused (it was signed out or removed by your guardian). Signing in again turns it back on.',
             context.severity.medium,
           )
         : !s.notificationAccess
@@ -276,6 +325,10 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
               icon: const Icon(Icons.settings),
               label: const Text('Turn on notification access'),
             ),
+          for (final p in _pending) ...[
+            const SizedBox(height: Space.lg),
+            _CheckInCard(item: p, onReply: (r) => _reply(p, r)),
+          ],
           if (_recentFlag && !s.authExpired) ...[
             const SizedBox(height: Space.lg),
             _KindNote(onHelp: _canAskHelp ? _askForHelp : null),
@@ -330,6 +383,12 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
               textAlign: TextAlign.center,
               style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
             ),
+            if (ServerFeatures.has(ServerFeatures.checkinsPending))
+              TextButton.icon(
+                onPressed: _sayOk,
+                icon: const Icon(Icons.sentiment_satisfied_alt),
+                label: const Text('Let them know I\'m OK'),
+              ),
           ],
           const SizedBox(height: Space.xl),
         ],
@@ -349,14 +408,30 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   bool get _canAskHelp => ServerFeatures.has(ServerFeatures.helpRequest);
 
   Future<void> _askForHelp() async {
-    final sent = await showModalBottomSheet<bool>(
+    final notified = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const _HelpSheet(),
     );
-    if (sent == true && mounted) {
+    if (notified == null || !mounted) return;
+    if (notified > 0) {
       showSnack(context, 'Your guardian has been told. You did the right thing.');
+    } else {
+      // Saved on the server, but no guardian phone could be reached by push.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.call_outlined),
+          title: const Text('Please call your guardian'),
+          content: const Text('Your message was saved, but their phone may not get a '
+              'notification right now. If you can, call them or tell an adult you trust. '
+              'In danger? Call 100 (police) or 1201 (ERAN) to talk to someone.'),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
+        ),
+      );
     }
   }
 
@@ -521,8 +596,8 @@ class _HelpSheetState extends State<_HelpSheet> {
       _error = null;
     });
     try {
-      await ApiService.sendHelpRequest(note: _note.text);
-      if (mounted) Navigator.pop(context, true);
+      final notified = await ApiService.sendHelpRequest(note: _note.text);
+      if (mounted) Navigator.pop(context, notified);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -546,10 +621,13 @@ class _HelpSheetState extends State<_HelpSheet> {
           const SizedBox(height: Space.lg),
           TextField(
             controller: _note,
-            maxLength: 200,
+            maxLength: 140,
             maxLines: 3,
             minLines: 2,
-            decoration: const InputDecoration(hintText: 'Optional note'),
+            decoration: const InputDecoration(
+              hintText: 'Optional note',
+              helperText: 'Only your guardian sees it, inside their app',
+            ),
           ),
           if (_error != null)
             Padding(
@@ -565,6 +643,47 @@ class _HelpSheetState extends State<_HelpSheet> {
                 : const Text('Send'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A guardian's check-in, answered with one tap.
+class _CheckInCard extends StatelessWidget {
+  const _CheckInCard({required this.item, required this.onReply});
+  final PendingCheckIn item;
+  final ValueChanged<String> onReply;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: context.brand.childContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.waving_hand_outlined, color: context.brand.child),
+                const SizedBox(width: Space.sm),
+                Expanded(child: Text('${item.from} checked in', style: context.text.titleMedium)),
+              ],
+            ),
+            const SizedBox(height: Space.sm),
+            Text(item.message, style: context.text.bodyLarge),
+            const SizedBox(height: Space.md),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                FilledButton.tonal(onPressed: () => onReply('ok'), child: const Text('I\'m OK')),
+                FilledButton.tonal(onPressed: () => onReply('talk'), child: const Text('Can we talk?')),
+                OutlinedButton(onPressed: () => onReply('help'), child: const Text('I need help')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

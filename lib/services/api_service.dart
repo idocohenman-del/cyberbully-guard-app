@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../models/alert.dart';
+import '../models/family.dart';
+import 'child_protection.dart';
 import 'server_features.dart';
 import 'session.dart';
 
@@ -52,8 +54,11 @@ class ApiService {
     Map<String, String>? query,
     bool auth = true,
     String? token,
+    bool retried = false,
+    bool sessionOn401 = true, // false where 401 means "wrong password", not "signed out"
   }) async {
-    final uri = Uri.parse('$kBaseUrl$path').replace(queryParameters: query);
+    final uri = Uri.parse('$kBaseUrl$path').replace(
+        queryParameters: (query == null || query.isEmpty) ? null : query);
     final req = http.Request(method, uri)..headers.addAll(_headers(auth: auth, token: token));
     if (body != null) req.body = jsonEncode(body);
 
@@ -86,20 +91,83 @@ class ApiService {
 
     final detail = _detail(data);
     final notAuthenticated = res.statusCode == 403 && detail == 'Not authenticated';
-    if (auth && (res.statusCode == 401 || notAuthenticated)) {
+    final authFailed = res.statusCode == 401 || notAuthenticated;
+    // An explicit token (the child phone's device token) failing is not the
+    // UI session failing: report it, don't sign the user out.
+    if (auth && token == null && authFailed && sessionOn401) {
+      if (!retried && Session.refreshToken != null) {
+        final ok = await _refreshSession();
+        if (ok == true) {
+          return _send(method, path, body: body, query: query, auth: auth, retried: true);
+        }
+        if (ok == null) {
+          throw const ApiException('No connection. Check your internet and try again.',
+              kind: ApiErrorKind.network);
+        }
+      }
       await Session.expire();
       throw ApiException('Your session expired. Please sign in again.',
           statusCode: res.statusCode, kind: ApiErrorKind.auth);
     }
+    if (authFailed) {
+      throw ApiException(detail ?? 'Not signed in.', statusCode: res.statusCode, kind: ApiErrorKind.auth);
+    }
     if (res.statusCode == 429) {
-      throw ApiException('Too many requests. Wait a minute and try again.',
+      throw ApiException(detail?.contains('per child per day') == true
+              ? detail!
+              : 'Too many requests. Wait a minute and try again.',
           statusCode: res.statusCode);
     }
     if (res.statusCode >= 500) {
       throw ApiException('The server had a problem. Try again shortly.',
           statusCode: res.statusCode);
     }
+    if (res.statusCode == 404 && detail == 'Not Found') {
+      // FastAPI's own 404 = this server version doesn't have the route.
+      throw ApiException('Not available on this server yet.',
+          statusCode: 404, kind: ApiErrorKind.unsupported);
+    }
     throw ApiException(detail ?? 'Request failed (${res.statusCode}).', statusCode: res.statusCode);
+  }
+
+  // ── Session refresh (rotating refresh tokens) ──────────────────────────────
+
+  static Future<bool?>? _refreshing;
+
+  /// Single-flight: ten calls failing at once trigger ONE refresh. The server
+  /// rotates the refresh token, so two parallel refreshes would race.
+  /// true = new tokens stored, false = rejected (really signed out),
+  /// null = network problem (stay signed in, try later).
+  static Future<bool?> _refreshSession() {
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  static Future<bool?> _doRefresh() async {
+    final rt = Session.refreshToken;
+    if (rt == null) return false;
+    try {
+      final res = await _client
+          .post(Uri.parse('$kBaseUrl/auth/refresh'),
+              headers: _headers(auth: false), body: jsonEncode({'refresh_token': rt}))
+          .timeout(_timeout);
+      if (res.statusCode == 401 || res.statusCode == 422) return false;
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      await Session.updateTokens(
+        token: data['access_token'] as String,
+        refreshToken: data['refresh_token'] as String?,
+      );
+      if (Session.role == 'child') unawaited(ChildProtection.syncNative());
+      return true;
+    } on TimeoutException {
+      return null;
+    } on SocketException {
+      return null;
+    } on http.ClientException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// FastAPI returns {"detail": "text"} or {"detail": [{"msg": ...}, ...]}.
@@ -146,8 +214,11 @@ class ApiService {
     required String email,
     required String password,
   }) async {
-    final data = await _send('POST', '/auth/login',
-        auth: false, body: {'email': email, 'password': password}) as Map<String, dynamic>;
+    final data = await _send('POST', '/auth/login', auth: false, body: {
+      'email': email,
+      'password': password,
+      'device': 'Android phone', // shown in the account's session list
+    }) as Map<String, dynamic>;
     await _storeLogin(data);
     return data;
   }
@@ -156,6 +227,7 @@ class ApiService {
         token: data['access_token'] as String,
         role: data['role'] as String,
         userId: data['user_id'] as String,
+        refreshToken: data['refresh_token'] as String?,
       );
 
   static Future<void> updateFcmToken(String fcmToken) async {
@@ -163,16 +235,47 @@ class ApiService {
     await _send('PUT', '/auth/fcm-token', body: {'fcm_token': fcmToken});
   }
 
+  /// Ends this phone's session on the server (best effort: never blocks the
+  /// local sign-out). On a child's phone it also unpairs the device token.
+  static Future<void> signOutOnServer({String? fcmToken}) async {
+    final rt = Session.refreshToken;
+    final device = await Session.deviceToken();
+    await Future.wait([
+      if (rt != null)
+        _send('POST', '/auth/logout', auth: false, body: {
+          'refresh_token': rt,
+          if (fcmToken != null) 'fcm_token': fcmToken,
+        }).then((_) => null, onError: (_) => null),
+      if (device != null)
+        _send('DELETE', '/devices/me', token: device).then((_) => null, onError: (_) => null),
+    ]);
+  }
+
+  /// "Sign out everywhere" (lost phone): every session and device token ends.
+  static Future<void> logoutEverywhere() => _send('POST', '/auth/logout-all');
+
+  /// Permanent. The server needs the password and the word DELETE.
+  static Future<Map<String, dynamic>> deleteAccount(String password) async =>
+      await _send('POST', '/auth/delete-account',
+          sessionOn401: false,
+          body: {'password': password, 'confirm': 'DELETE'}) as Map<String, dynamic>;
+
   // ── Alerts (guardian) ──────────────────────────────────────────────────────
 
-  /// Newest first. Sends `limit` and `before` (ISO time of the oldest alert
-  /// already shown). The current server ignores both and returns up to 500,
-  /// which this method detects, so paging works with old and new servers.
-  /// TODO(api): A to honour ?limit=&before= on GET /alerts.
-  static Future<AlertPage> getAlerts({int limit = 50, DateTime? before}) async {
+  /// Newest first. `before` = time of the oldest alert already shown (paging).
+  /// Older servers ignore the query and return up to 500, which this method
+  /// detects, so paging works with old and new servers.
+  static Future<AlertPage> getAlerts({
+    int limit = 50,
+    DateTime? before,
+    String? childId,
+    int? minSeverity,
+  }) async {
     final list = await _send('GET', '/alerts', query: {
       'limit': '$limit',
       if (before != null) 'before': before.toUtc().toIso8601String(),
+      if (childId != null) 'child_id': childId,
+      if (minSeverity != null && minSeverity > 0) 'min_severity': '$minSeverity',
     }) as List<dynamic>;
     final items = list.whereType<Map<String, dynamic>>().map(Alert.fromJson).toList();
     // More than we asked for = the server doesn't page, so this is everything.
@@ -188,13 +291,42 @@ class ApiService {
 
   /// Resolved / false positive. Needs A's endpoint; throws [ApiErrorKind.unsupported]
   /// on servers that don't have it so the UI can explain instead of failing.
-  static Future<void> setAlertStatus(String alertId, AlertStatus status) async {
+  ///
+  /// [shareText]: the guardian ticked "share this message to improve
+  /// detection" (default off). Only then does the server keep a copy of the
+  /// text for retraining; otherwise only labels and scores are recorded.
+  static Future<Map<String, dynamic>> setAlertStatus(
+    String alertId,
+    AlertStatus status, {
+    String? note,
+    bool shareText = false,
+  }) async {
     if (!ServerFeatures.has(ServerFeatures.alertStatus)) {
       throw const ApiException('This server version cannot store review status yet.',
           kind: ApiErrorKind.unsupported);
     }
-    await _send('PUT', '/alerts/$alertId/status', body: {'status': status.wire});
+    final data = await _send('PUT', '/alerts/$alertId/status', body: {
+      'status': status.wire,
+      if (note != null) 'note': note.trim(),
+      if (status != AlertStatus.open) 'share_text': shareText,
+    });
+    return data is Map<String, dynamic> ? data : const {};
   }
+
+  /// Why the alert fired, in plain words. Never contains the message text.
+  static Future<AlertExplanation> explainAlert(String alertId) async =>
+      AlertExplanation.fromJson(
+          await _send('GET', '/alerts/$alertId/explain') as Map<String, dynamic>);
+
+  /// Conversation coach for this alert. [ageBand] is kept on this phone only
+  /// (the server never stores the child's age).
+  static Future<CoachPlan> coach(String alertId, {String? ageBand}) async =>
+      CoachPlan.fromJson(await _send('GET', '/alerts/$alertId/coach',
+          query: {if (ageBand != null) 'age_band': ageBand}) as Map<String, dynamic>);
+
+  /// Same summary the daily push sends, for an in-app card.
+  static Future<Map<String, dynamic>> digest({int hours = 24}) async =>
+      await _send('GET', '/alerts/digest', query: {'hours': '$hours'}) as Map<String, dynamic>;
 
   // ── Family ─────────────────────────────────────────────────────────────────
 
@@ -236,6 +368,87 @@ class ApiService {
   static Future<void> removeRegisteredChild(String rcId) =>
       _send('DELETE', '/family/registered-children/$rcId');
 
+  // ── Family settings, co-guardians, phones (guardian) ──────────────────────
+
+  static Future<FamilySettings> getSettings() async =>
+      FamilySettings.fromJson(await _send('GET', '/family/settings') as Map<String, dynamic>);
+
+  /// Partial update: send only the changed keys. The server validates and
+  /// answers 422 with a readable message for bad values.
+  static Future<FamilySettings> updateSettings(Map<String, dynamic> changes) async =>
+      FamilySettings.fromJson(
+          await _send('PUT', '/family/settings', body: changes) as Map<String, dynamic>);
+
+  /// New child invite code; children already linked stay linked.
+  static Future<String> rotateInviteCode() async =>
+      (await _send('POST', '/family/invite/rotate') as Map<String, dynamic>)['invite_code'] as String;
+
+  static Future<GuardiansInfo> getGuardians() async =>
+      GuardiansInfo.fromJson(await _send('GET', '/family/guardians') as Map<String, dynamic>);
+
+  /// One-time code for a second guardian, valid 48 h. Shown once only.
+  static Future<Map<String, dynamic>> inviteGuardian() async =>
+      await _send('POST', '/family/guardians/invite') as Map<String, dynamic>;
+
+  static Future<Map<String, dynamic>> joinAsGuardian(String code) async =>
+      await _send('POST', '/family/guardians/join', body: {'code': code.trim().toUpperCase()})
+          as Map<String, dynamic>;
+
+  /// The owner removes a co-guardian, or a co-guardian leaves (own id).
+  static Future<void> removeGuardian(String guardianId) =>
+      _send('DELETE', '/family/guardians/$guardianId');
+
+  static Future<List<ChildDevice>> getDevices() async =>
+      ((await _send('GET', '/family/devices') as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ChildDevice.fromJson)
+          .toList();
+
+  static Future<void> revokeDevice(String deviceId) => _send('DELETE', '/family/devices/$deviceId');
+
+  // ── Check-ins (guardian) ───────────────────────────────────────────────────
+
+  static Future<List<CheckInTemplate>> checkinTemplates() async =>
+      ((await _send('GET', '/checkins/templates') as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((t) => CheckInTemplate(t['id'] as String? ?? '', t['text'] as String? ?? ''))
+          .where((t) => t.id.isNotEmpty)
+          .toList();
+
+  static Future<Map<String, dynamic>> sendCheckin(String childId,
+          {String? templateId, String? message}) async =>
+      await _send('POST', '/checkins', body: {
+        'child_id': childId,
+        if (templateId != null) 'template_id': templateId,
+        if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+      }) as Map<String, dynamic>;
+
+  static Future<List<CheckIn>> listCheckins({String? childId, int days = 30}) async =>
+      ((await _send('GET', '/checkins', query: {
+                'days': '$days',
+                if (childId != null) 'child_id': childId,
+              }) as List<dynamic>?) ??
+              const [])
+          .whereType<Map<String, dynamic>>()
+          .map(CheckIn.fromJson)
+          .toList();
+
+  static Future<void> ackCheckin(String id) => _send('PUT', '/checkins/$id/ack');
+
+  // ── Reports (guardian) ─────────────────────────────────────────────────────
+
+  static Future<WellbeingReport> wellbeing({int days = 7, String? childId}) async =>
+      WellbeingReport.fromJson(await _send('GET', '/reports/wellbeing', query: {
+        'days': '$days',
+        if (childId != null) 'child_id': childId,
+      }) as Map<String, dynamic>);
+
+  static Future<RiskInsights> insights({int days = 30, String? childId}) async =>
+      RiskInsights.fromJson(await _send('GET', '/reports/insights', query: {
+        'days': '$days',
+        if (childId != null) 'child_id': childId,
+      }) as Map<String, dynamic>);
+
   // ── Child ──────────────────────────────────────────────────────────────────
 
   /// null = not linked to a family yet (server answers 404).
@@ -249,14 +462,56 @@ class ApiService {
   }
 
   /// "I need help" from the child. Contains no message text, only an optional
-  /// short note the child typed themselves.
-  static Future<void> sendHelpRequest({String? note}) async {
+  /// short note the child typed themselves (the server never puts it in a push).
+  ///
+  /// Uses the phone's device token first, so asking for help works even when
+  /// the child's sign-in has run out. Returns how many guardians were notified.
+  static Future<int> sendHelpRequest({String? note}) async {
     if (!ServerFeatures.has(ServerFeatures.helpRequest)) {
       throw const ApiException('Not available on this server yet.',
           kind: ApiErrorKind.unsupported);
     }
-    await _send('POST', '/alerts/help', body: {
+    final body = {if (note != null && note.trim().isNotEmpty) 'note': note.trim()};
+    final device = await Session.deviceToken();
+    dynamic data;
+    if (device != null) {
+      try {
+        data = await _send('POST', '/alerts/help', body: body, token: device);
+      } on ApiException catch (e) {
+        if (!e.isAuth) rethrow; // device token revoked: try the normal sign-in
+      }
+    }
+    data ??= await _send('POST', '/alerts/help', body: body);
+    return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
+  }
+
+  /// "I'm OK" from the child (no push; the guardian sees it in the app).
+  static Future<void> sendOkSignal() => _send('POST', '/checkins/help', body: {'kind': 'ok'});
+
+  static Future<List<PendingCheckIn>> pendingCheckins() async =>
+      ((await _send('GET', '/checkins/pending') as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(PendingCheckIn.fromJson)
+          .toList();
+
+  /// [response]: ok / talk / help. Returns how many guardians were notified.
+  static Future<int> replyCheckin(String id, String response, {String? note}) async {
+    final data = await _send('POST', '/checkins/$id/reply', body: {
+      'response': response,
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     });
+    return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
   }
+
+  /// Which apps the guardian wants checked (empty = all supported apps).
+  static Future<Map<String, dynamic>> childConfig({String? token}) async =>
+      await _send('GET', '/family/child-config', token: token) as Map<String, dynamic>;
+
+  /// Pairs this phone: a long-lived, revocable token for the native sender.
+  /// Needs the child's normal sign-in. [replaces] = this phone's old device id.
+  static Future<Map<String, dynamic>> registerDevice({String? name, String? replaces}) async =>
+      await _send('POST', '/devices/register', body: {
+        if (name != null) 'name': name,
+        if (replaces != null) 'replaces': replaces,
+      }) as Map<String, dynamic>;
 }

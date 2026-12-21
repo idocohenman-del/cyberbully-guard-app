@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../models/alert.dart';
+import '../../models/family.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import 'alert_tile.dart';
@@ -10,7 +11,13 @@ import 'alerts_controller.dart';
 
 /// A linked child plus whatever health info the server reports for them.
 class ChildSummary {
-  const ChildSummary({required this.id, required this.name, this.lastSeen, this.protectionOn});
+  const ChildSummary({
+    required this.id,
+    required this.name,
+    this.lastSeen,
+    this.protectionOn,
+    this.protection = Protection.unknown,
+  });
 
   final String id;
   final String name;
@@ -19,8 +26,11 @@ class ChildSummary {
   final DateTime? lastSeen;
   final bool? protectionOn;
 
-  /// TODO(api): fields proposed to A for GET /family/members children[]:
-  /// "last_heartbeat_at" (ISO time) and "protection_on" (bool).
+  /// Server-computed health of the child's phone(s): state + reasons.
+  final Protection protection;
+
+  /// GET /family/members children[]: "last_heartbeat_at", "protection_on",
+  /// "protection" (on/attention/off/silent/unknown), "protection_reasons".
   factory ChildSummary.fromJson(Map<String, dynamic> j) {
     final raw = j['last_heartbeat_at'] as String?;
     DateTime? seen;
@@ -32,7 +42,14 @@ class ChildSummary {
       id: j['id'] as String,
       name: '${j['first_name'] ?? ''} ${j['last_name'] ?? ''}'.trim(),
       lastSeen: seen,
-      protectionOn: j['protection_on'] as bool?,
+      protectionOn: j['protection_on'] is bool ? j['protection_on'] as bool : null,
+      protection: j['protection'] is String
+          ? Protection(
+              j['protection'] as String,
+              j['protection_on'] is bool ? j['protection_on'] as bool : null,
+              (j['protection_reasons'] as List?)?.whereType<String>().toList() ?? const [],
+            )
+          : Protection.unknown,
     );
   }
 
@@ -48,6 +65,8 @@ class DashboardTab extends StatelessWidget {
     required this.onOpenAlert,
     required this.onShowAlerts,
     required this.onShowChildren,
+    this.onOpenReports,
+    this.onOpenCheckins,
   });
 
   final AlertsController controller;
@@ -55,6 +74,10 @@ class DashboardTab extends StatelessWidget {
   final void Function(Alert) onOpenAlert;
   final void Function(AlertFilter filter) onShowAlerts;
   final VoidCallback onShowChildren;
+
+  /// 0 = wellbeing, 1 = patterns. null = the server has no reports.
+  final void Function(int tab)? onOpenReports;
+  final VoidCallback? onOpenCheckins;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +117,42 @@ class DashboardTab extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.lg),
                   child: _CategoryBars(entries: s.byCategory),
+                ),
+              ],
+              if (onOpenReports != null || onOpenCheckins != null) ...[
+                const SectionHeader('UNDERSTAND & SUPPORT'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                  child: Card(
+                    child: Column(
+                      children: [
+                        if (onOpenReports != null) ...[
+                          ListTile(
+                            leading: const Icon(Icons.favorite_outline),
+                            title: const Text('Wellbeing report'),
+                            subtitle: const Text('This week compared with last, in plain words'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => onOpenReports!(0),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.insights),
+                            title: const Text('Patterns'),
+                            subtitle: const Text('Which apps and what time of day alerts come from'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => onOpenReports!(1),
+                          ),
+                        ],
+                        if (onOpenCheckins != null)
+                          ListTile(
+                            leading: const Icon(Icons.waving_hand_outlined),
+                            title: const Text('Check-ins'),
+                            subtitle: const Text('Send a gentle "how are you?" and see answers'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onOpenCheckins,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
               SectionHeader(
@@ -516,6 +575,11 @@ class _ChildrenStatus extends StatelessWidget {
   }
 
   String _statusText(ChildSummary ch) {
+    final p = ch.protection;
+    if (p.state != 'unknown') {
+      final when = ch.lastSeen == null ? '' : ' · checked in ${relativeTime(ch.lastSeen!)}';
+      return '${p.label}$when';
+    }
     if (ch.lastSeen == null) return 'Linked';
     if (ch.protectionOn == false) return 'Protection is off on their phone';
     if (ch.stale) return 'No signal since ${relativeTime(ch.lastSeen!)}';
@@ -524,7 +588,8 @@ class _ChildrenStatus extends StatelessWidget {
 
   Widget _statusIcon(BuildContext context, ChildSummary ch, ColorScheme c) {
     if (ch.lastSeen == null) return Icon(Icons.link, color: c.onSurfaceVariant);
-    if (ch.protectionOn == false || ch.stale) {
+    if (ch.protectionOn == false || ch.stale || ch.protection.state == 'off' ||
+        ch.protection.state == 'silent') {
       return Tooltip(
         message: 'Needs attention',
         child: Icon(Icons.error_outline, color: context.severity.medium),

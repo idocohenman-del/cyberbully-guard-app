@@ -2,7 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
-import '../services/protection_channel.dart';
+import '../services/child_protection.dart';
 import '../services/server_features.dart';
 import '../theme/app_theme.dart';
 import 'child_home.dart';
@@ -12,8 +12,7 @@ import 'register_screen.dart';
 /// Shared by login and register: finish setting up after a successful sign-in.
 Future<void> completeSignIn(BuildContext context, Map<String, dynamic> data) async {
   final role = data['role'] as String;
-  final token = data['access_token'] as String;
-  await ServerFeatures.load();
+  await ServerFeatures.load(force: true);
   if (role == 'guardian') {
     try {
       final fcm = await FirebaseMessaging.instance.getToken();
@@ -22,7 +21,8 @@ Future<void> completeSignIn(BuildContext context, Map<String, dynamic> data) asy
       // Push is best-effort; the dashboard still works without it.
     }
   } else {
-    await ProtectionChannel.configure(childToken: token);
+    // Pair this phone (device token for the native sender) and hand it over.
+    await ChildProtection.syncNative(forcePair: true);
   }
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(

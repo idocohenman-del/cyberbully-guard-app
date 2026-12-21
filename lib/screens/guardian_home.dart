@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 
 import '../models/alert.dart';
 import '../services/api_service.dart';
+import '../services/server_features.dart';
+import '../widgets/common.dart';
 import 'alert_detail_screen.dart';
 import 'guardian/alerts_controller.dart';
 import 'guardian/alerts_tab.dart';
+import 'guardian/checkins_screen.dart';
 import 'guardian/children_tab.dart';
 import 'guardian/dashboard_tab.dart';
+import 'guardian/reports_screen.dart';
 import 'settings_screen.dart';
 
 class GuardianHome extends StatefulWidget {
@@ -119,6 +123,24 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
     if (await showAddChildDialog(context)) await _loadFamily();
   }
 
+  Map<String, String> get _names =>
+      {for (final c in _linked) c.id: c.name.isEmpty ? 'Child' : c.name.split(' ').first};
+
+  void _openReports(int tab) => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => ReportsScreen(children: _names, initialTab: tab)));
+
+  void _openCheckins() => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => CheckinsScreen(children: _names)));
+
+  Future<void> _rotateInvite() async {
+    try {
+      final code = await ApiService.rotateInviteCode();
+      if (mounted) setState(() => _inviteCode = code);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    }
+  }
+
   static const _titles = ['Overview', 'Alerts', 'Children'];
 
   @override
@@ -148,6 +170,11 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
             onOpenAlert: _openAlert,
             onShowAlerts: _showAlerts,
             onShowChildren: () => setState(() => _tab = 2),
+            onOpenReports: (ServerFeatures.has(ServerFeatures.wellbeing) ||
+                    ServerFeatures.has(ServerFeatures.insights))
+                ? _openReports
+                : null,
+            onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
           ),
           AlertsTab(controller: _alerts, onOpen: _openAlert, children: names),
           ChildrenTab(
@@ -157,6 +184,10 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
             loading: _familyLoading,
             error: _familyError,
             onRefresh: _loadFamily,
+            onCheckin: ServerFeatures.has(ServerFeatures.checkins)
+                ? (id) => showSendCheckinSheet(context, children: _names, childId: id)
+                : null,
+            onRotateInvite: ServerFeatures.has('POST /family/invite/rotate') ? _rotateInvite : null,
           ),
         ],
       ),

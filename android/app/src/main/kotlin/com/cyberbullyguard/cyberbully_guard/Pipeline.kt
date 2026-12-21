@@ -69,9 +69,12 @@ object Pipeline {
         val app = ctx.applicationContext
         appCtx = app
         if (!ProtectionPrefs.isConfigured(app)) return // no child signed in: never queue
+        // The guardian switched this app off: drop it here, before it is queued or sent.
+        val wanted = items.filter { ProtectionPrefs.isAppMonitored(app, it.app) }
+        if (wanted.isEmpty()) return
         handler.post {
             MessageQueue.restoreOnce(app)
-            items.forEach { MessageQueue.add(it) }
+            wanted.forEach { MessageQueue.add(it) }
             if (ProtectionPrefs.authExpired(app)) {
                 // Hold (encrypted) until the child signs in again; sending would just 401.
                 MessageQueue.persist(app)
@@ -97,6 +100,17 @@ object Pipeline {
         val app = ctx.applicationContext
         appCtx = app
         handler.post { sendHeartbeat(app, done) }
+    }
+
+    /** Right after pairing / sign-in: report health once so the guardian sees
+     *  "protected" now instead of after the first 6 h job. At most once an hour. */
+    fun heartbeatIfStale(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!ProtectionPrefs.heartbeatSupported(app)) return
+        val last = ProtectionPrefs.lastHeartbeatAt(app)
+        if (last > 0 && System.currentTimeMillis() - last < 60L * 60 * 1000) return
+        appCtx = app
+        handler.post { sendHeartbeat(app) { } } // a failure just waits for the periodic job
     }
 
     /** Child signed out: forget everything queued and stop all jobs. */
@@ -206,14 +220,28 @@ object Pipeline {
         val body = JSONObject().put("items", arr).toString()
         return when (val r = client.post(BATCH_PATH, body)) {
             is HttpResult.Ok -> {
-                val results = runCatching { JSONObject(r.body).optJSONArray("results") }.getOrNull()
-                var flagged = 0
-                if (results != null) {
+                val json = runCatching { JSONObject(r.body) }.getOrNull()
+                val results = json?.optJSONArray("results")
+                if (results == null) {
+                    // Unexpected body: the server accepted the batch, don't resend it.
+                    SendResult(batch.map { it.id }, 0, null)
+                } else {
+                    var flagged = 0
+                    val done = HashSet<String>(results.length() * 2)
                     for (i in 0 until results.length()) {
-                        if (results.optJSONObject(i)?.optBoolean("flagged") == true) flagged++
+                        val o = results.optJSONObject(i) ?: continue
+                        o.optString("client_id").takeIf { it.isNotEmpty() }?.let { done += it }
+                        // A resend of something already handled is not a new flag.
+                        if (o.optBoolean("flagged") && !o.optBoolean("duplicate")) flagged++
                     }
+                    val incomplete = json?.optBoolean("incomplete") == true
+                    // A server that answers every item but doesn't echo ids: all done.
+                    val finished = if (done.isEmpty() && !incomplete && results.length() >= batch.size)
+                        batch.map { it.id } else batch.map { it.id }.filter { it in done }
+                    // "incomplete": the model failed part-way. Keep the rest and retry later.
+                    val stop = if (incomplete || finished.size < batch.size) Stop.RETRY else null
+                    SendResult(finished, flagged, stop)
                 }
-                SendResult(batch.map { it.id }, flagged, null)
             }
             is HttpResult.Error -> when (r.code) {
                 // Server has no batch endpoint (yet): remember and fall back.
@@ -291,6 +319,11 @@ object Pipeline {
         when (val r = ApiClient(base, token).post(HEARTBEAT_PATH, body)) {
             is HttpResult.Ok -> {
                 ProtectionPrefs.markHeartbeat(ctx)
+                // The reply carries the guardian's app filter: no extra request for it.
+                runCatching { JSONObject(r.body).optJSONObject("config")?.optJSONArray("monitored_apps") }
+                    .getOrNull()?.let { arr ->
+                        ProtectionPrefs.setMonitoredApps(ctx, (0 until arr.length()).map { arr.optString(it) })
+                    }
                 NativeBridge.statusChanged()
                 // The radio is already up: send anything that was waiting.
                 if (MessageQueue.size() > 0) flush(ctx, null)
