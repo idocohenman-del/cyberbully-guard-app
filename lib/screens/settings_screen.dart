@@ -143,7 +143,7 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: Space.lg),
               child: ValueListenableBuilder<ThemeMode>(
                 valueListenable: AppSettings.themeMode,
-                builder: (_, mode, __) => AdaptiveSegments(
+                builder: (_, mode, _) => AdaptiveSegments(
                 child: SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
                   style: ButtonStyle(
@@ -184,7 +184,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   ValueListenableBuilder<bool>(
                     valueListenable: AppSettings.hidePreviews,
-                    builder: (_, hide, __) => SwitchListTile(
+                    builder: (_, hide, _) => SwitchListTile(
                       contentPadding:
                           const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
                       secondary: IconBadge(Icons.visibility_off_outlined, color: c.primary),

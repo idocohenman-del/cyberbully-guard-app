@@ -154,7 +154,7 @@ class AlertTile extends StatelessWidget {
                           const SizedBox(height: Space.xs),
                           ValueListenableBuilder<bool>(
                             valueListenable: AppSettings.hidePreviews,
-                            builder: (_, hide, __) => Text(
+                            builder: (_, hide, _) => Text(
                               hide ? 'Message hidden. Tap to view.' : a.messageText,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,

@@ -128,7 +128,7 @@ class DashboardTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: Space.xxxl),
         children: [
-          if (header != null) header!,
+          ?header,
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
             child: FadeSlideIn(

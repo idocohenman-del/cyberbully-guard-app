@@ -86,7 +86,7 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 120),
                           itemCount: items.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
+                          separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
                           itemBuilder: (_, i) => FadeSlideIn(
                             index: i,
                             child: _CheckInCard(item: items[i], onAck: () => _ack(items[i])),

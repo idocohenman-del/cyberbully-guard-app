@@ -116,7 +116,7 @@ class _SendersScreenState extends State<SendersScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(Space.md),
                           itemCount: list.length + 1,
-                          separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
+                          separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
                           itemBuilder: (_, i) => i == list.length
                               ? Padding(
                                   padding: const EdgeInsets.all(Space.md),

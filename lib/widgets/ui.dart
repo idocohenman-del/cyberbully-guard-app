@@ -776,7 +776,7 @@ class TonalBanner extends StatelessWidget {
             Expanded(
               child: Text(text, style: context.text.bodyMedium?.copyWith(color: onColor)),
             ),
-            if (action != null) action!,
+            ?action,
           ],
         ),
       ),
