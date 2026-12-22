@@ -28,6 +28,13 @@ void _fakePhone({required bool batteryExempt}) {
   });
 }
 
+/// Lists build only rows near the screen, so scroll a text into view first.
+Future<void> _reveal(WidgetTester tester, Finder f) async {
+  if (f.evaluate().isNotEmpty) return;
+  await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+  await tester.pump();
+}
+
 Future<void> _pump(WidgetTester tester, Widget screen,
     {bool dark = false, double textScale = 1.0}) async {
   tester.view.physicalSize = const Size(360, 690) * 3;
@@ -91,7 +98,9 @@ void main() {
       _fakePhone(batteryExempt: false);
       await _expectClean(
           tester, () => _pump(tester, const BatterySetupScreen(), dark: dark, textScale: scale));
+      await _reveal(tester, find.text('Allow in background'));
       expect(find.text('Allow in background'), findsOneWidget);
+      await _reveal(tester, find.textContaining('Step 1 of 3'));
       expect(find.textContaining('Step 1 of 3'), findsOneWidget);
     });
 
@@ -99,6 +108,7 @@ void main() {
       _fakePhone(batteryExempt: true);
       await _expectClean(
           tester, () => _pump(tester, const BatterySetupScreen(), dark: dark, textScale: scale));
+      await _reveal(tester, find.text('All steps done'));
       expect(find.text('All steps done'), findsOneWidget);
     });
 
