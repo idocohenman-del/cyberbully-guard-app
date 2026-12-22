@@ -45,6 +45,30 @@ Future<void> _pump(WidgetTester tester, Widget screen,
   }
 }
 
+/// Runs [body] (pumps, taps, drags) while collecting Flutter framework errors,
+/// then fails with the full details: the error-causing widget and its
+/// file:line, not only the one-line message that takeException() gives.
+Future<void> _expectClean(WidgetTester tester, Future<void> Function() body) async {
+  final original = FlutterError.onError;
+  final errors = <FlutterErrorDetails>[];
+  FlutterError.onError = (details) {
+    errors.add(details);
+    original?.call(details);
+  };
+  try {
+    await body();
+  } finally {
+    FlutterError.onError = original;
+  }
+  final pending = tester.takeException();
+  if (errors.isEmpty && pending == null) return;
+  final text = errors.isEmpty
+      ? '$pending'
+      : errors.map((d) => d.toString()).join('\n----------------\n');
+  debugPrint(text);
+  fail('Layout error(s) on this screen:\n$text');
+}
+
 /// Answers each GET by path with fixed JSON; anything else gets {}.
 void _fakeServer() {
   final routes = <String, Object>{
@@ -269,43 +293,46 @@ void main() {
     final (dark, scale) = v.value;
 
     testWidgets('coach (${v.key})', (tester) async {
-      await _pump(tester, CoachScreen(alert: _alert()), dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
+      await _expectClean(
+          tester, () => _pump(tester, CoachScreen(alert: _alert()), dark: dark, textScale: scale));
       expect(find.byType(CoachScreen), findsOneWidget);
     });
 
     testWidgets('reports: wellbeing and patterns (${v.key})', (tester) async {
-      await _pump(tester, const ReportsScreen(children: {'c1': _longName, 'c2': 'Noa'}),
-          dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
-      await _pump(
-          tester, const ReportsScreen(children: {'c1': _longName, 'c2': 'Noa'}, initialTab: 1),
-          dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
+      await _expectClean(
+          tester,
+          () => _pump(tester, const ReportsScreen(children: {'c1': _longName, 'c2': 'Noa'}),
+              dark: dark, textScale: scale));
+      await _expectClean(
+          tester,
+          () => _pump(tester,
+              const ReportsScreen(children: {'c1': _longName, 'c2': 'Noa'}, initialTab: 1),
+              dark: dark, textScale: scale));
     });
 
     testWidgets('guardians (${v.key})', (tester) async {
-      await _pump(tester, const GuardiansScreen(), dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
+      await _expectClean(
+          tester, () => _pump(tester, const GuardiansScreen(), dark: dark, textScale: scale));
       expect(find.byType(GuardiansScreen), findsOneWidget);
     });
 
     testWidgets('children\'s phones (${v.key})', (tester) async {
-      await _pump(tester, const DevicesScreen(), dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
+      await _expectClean(
+          tester, () => _pump(tester, const DevicesScreen(), dark: dark, textScale: scale));
       expect(find.byType(DevicesScreen), findsOneWidget);
     });
 
     testWidgets('family settings (${v.key})', (tester) async {
-      await _pump(tester, const FamilySettingsScreen(), dark: dark, textScale: scale);
-      expect(tester.takeException(), isNull);
-      // Build the lower sections too.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(tester.takeException(), isNull);
+      await _expectClean(tester, () async {
+        await _pump(tester, const FamilySettingsScreen(), dark: dark, textScale: scale);
+        // Build the lower sections too.
+        await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+        await tester.pump(const Duration(milliseconds: 200));
+      });
     });
 
     testWidgets('remove-child dialog (${v.key})', (tester) async {
+      await _expectClean(tester, () async {
       await _pump(
         tester,
         Scaffold(
@@ -323,7 +350,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.takeException(), isNull);
+      });
       expect(find.text('Remove'), findsOneWidget);
     });
   }
