@@ -15,7 +15,9 @@ class OfflineCache {
   OfflineCache._();
 
   static const _prefix = 'offline_v1_';
-  static const maxAlerts = 200;
+  /// Enough for the dashboard's two weeks in most families (~250 bytes each,
+  /// no message text).
+  static const maxAlerts = 500;
 
   static String _key(String what) => '$_prefix${what}_${Session.userId ?? 'anon'}';
 
