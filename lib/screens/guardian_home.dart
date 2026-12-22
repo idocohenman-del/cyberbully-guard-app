@@ -136,6 +136,7 @@ class _GuardianHomeState extends State<GuardianHome>
   }
 
   Future<void> _loadFamily() async {
+    if (!mounted) return;
     setState(() {
       _familyLoading = true;
       _familyError = null;
