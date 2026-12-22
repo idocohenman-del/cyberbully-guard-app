@@ -94,7 +94,7 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
   Widget build(BuildContext context) {
     final unread = ctrl.visibleUnread;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, 0),
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.md, 0),
       child: Row(
         children: [
           Expanded(
@@ -105,14 +105,37 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Search messages, senders, apps',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _text.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.close),
-                        onPressed: _clear,
-                      ),
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: context.colors.surfaceContainerHigh,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+                border: OutlineInputBorder(
+                  borderRadius: Radii.chip,
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: Radii.chip,
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: Radii.chip,
+                  borderSide: BorderSide(color: context.colors.primary, width: 1.5),
+                ),
+                suffixIcon: AnimatedSwitcher(
+                  duration: Motion.of(context, Motion.fast),
+                  child: _text.text.isEmpty
+                      ? const SizedBox.shrink(key: ValueKey('empty'))
+                      : IconButton(
+                          key: const ValueKey('clear'),
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            selectFeedback();
+                            _clear();
+                          },
+                        ),
+                ),
               ),
             ),
           ),
@@ -125,7 +148,7 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 )
-              : IconButton(
+              : IconButton.filledTonal(
                   tooltip: unread == 0 ? 'Nothing unread' : 'Mark $unread as read',
                   onPressed: unread == 0 ? null : _markAll,
                   icon: Badge(
