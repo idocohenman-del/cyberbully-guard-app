@@ -265,8 +265,10 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
             style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
           ),
         ),
+        const SizedBox(height: Space.md),
+        _Group(children: [
         SwitchListTile(
-          secondary: const Icon(Icons.summarize_outlined),
+          secondary: IconBadge(Icons.summarize_outlined, color: c.primary),
           title: const Text('Daily summary'),
           subtitle: Text(urgentOnly ? 'Always on in urgent-only mode' : 'One notification a day instead of many'),
           value: urgentOnly || _draft['daily_digest'] == true,
@@ -274,7 +276,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
         ),
         if (urgentOnly || _draft['daily_digest'] == true)
           ListTile(
-            leading: const SizedBox(width: 24),
+            leading: const SizedBox(width: 40),
             title: const Text('Summary time'),
             trailing: DropdownButton<int>(
               value: _within((_draft['digest_hour'] as num?)?.toInt() ?? 19, 0, 23),
@@ -287,7 +289,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
           ),
         if (_draft.containsKey('catchup_push'))
           SwitchListTile(
-            secondary: const Icon(Icons.wb_twilight_outlined),
+            secondary: IconBadge(Icons.wb_twilight_outlined, color: context.brand.accent),
             title: const Text('Catch-up when quiet time ends'),
             subtitle: const Text('One notification summing up what waited during quiet or school hours'),
             value: _draft['catchup_push'] != false,
@@ -295,17 +297,19 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
           ),
         if (_draft.containsKey('health_alerts'))
           SwitchListTile(
-            secondary: const Icon(Icons.health_and_safety_outlined),
+            secondary: IconBadge(Icons.health_and_safety_outlined, color: context.brand.child),
             title: const Text('Tell me if protection stops'),
             subtitle: const Text('If notification access is turned off or a phone stops checking in'),
             value: _draft['health_alerts'] != false,
             onChanged: (v) => _set('health_alerts', v),
           ),
+        ]),
 
         // ── Quiet hours ────────────────────────────────────────────────────
         const SectionHeader('QUIET HOURS'),
+        _Group(children: [
         SwitchListTile(
-          secondary: const Icon(Icons.bedtime_outlined),
+          secondary: IconBadge(Icons.bedtime_outlined, color: c.primary),
           title: const Text('Quiet hours'),
           subtitle: const Text('No notifications at night. Urgent alerts still come through.'),
           value: qh['enabled'] == true,
@@ -318,12 +322,14 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
             onStart: () => _pickTime('quiet_hours', 'start'),
             onEnd: () => _pickTime('quiet_hours', 'end'),
           ),
+        ]),
 
         // ── School hours ───────────────────────────────────────────────────
         if (s.hasSchoolHours) ...[
           const SectionHeader('SCHOOL HOURS'),
+          _Group(children: [
           SwitchListTile(
-            secondary: const Icon(Icons.school_outlined),
+            secondary: IconBadge(Icons.school_outlined, color: context.brand.child),
             title: const Text('School hours'),
             subtitle: const Text('Insights and summaries show what happens during school'),
             value: sh['enabled'] == true,
@@ -331,7 +337,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
           ),
           if (sh['enabled'] == true) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.sm),
               child: Wrap(
                 spacing: Space.sm,
                 runSpacing: Space.xs,
@@ -341,6 +347,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
                       label: Text(_weekdays[d]),
                       selected: shDays.contains(d),
                       onSelected: (on) {
+                        selectFeedback();
                         final next = {...shDays};
                         on ? next.add(d) : next.remove(d);
                         if (next.isEmpty) return; // at least one day
@@ -357,7 +364,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               onEnd: () => _pickTime('school_hours', 'end'),
             ),
             SwitchListTile(
-              secondary: const SizedBox(width: 24),
+              secondary: const SizedBox(width: 40),
               title: const Text('Hold alerts until school ends'),
               subtitle: const Text('Non-urgent alerts wait for one catch-up after school. '
                   'Urgent ones always arrive at once.'),
@@ -365,6 +372,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               onChanged: (v) => _setIn('school_hours', 'hold_pushes', v),
             ),
           ],
+          ]),
         ],
 
         // ── Sensitivity ────────────────────────────────────────────────────
@@ -377,8 +385,10 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
             style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
           ),
         ),
+        _Group(children: [
         for (final cat in s.categories.where((x) => x != 'bullying'))
           ListTile(
+            leading: IconBadge(CategoryStyle.icon(cat), color: CategoryStyle.hue(cat), size: 36),
             title: Text(categoryName(cat)),
             trailing: DropdownButton<String>(
               value: _levels.contains(sens[cat]) ? sens[cat] as String : 'normal',
@@ -394,11 +404,13 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               }),
             ),
           ),
+        ]),
 
         // ── Apps ───────────────────────────────────────────────────────────
         const SectionHeader('APPS TO CHECK'),
+        _Group(children: [
         SwitchListTile(
-          secondary: const Icon(Icons.apps),
+          secondary: IconBadge(Icons.apps, color: c.primary),
           title: const Text('All supported chat apps'),
           subtitle: const Text('Switched-off apps are never read: their messages stay on the phone'),
           value: apps.isEmpty,
@@ -406,7 +418,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
         ),
         if (apps.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+            padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
             child: Wrap(
               spacing: Space.sm,
               runSpacing: Space.xs,
@@ -416,6 +428,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
                     label: Text(name),
                     selected: apps.any((a) => a.toLowerCase() == name.toLowerCase()),
                     onSelected: (on) {
+                      selectFeedback();
                       final next = [...apps]..removeWhere((a) => a.toLowerCase() == name.toLowerCase());
                       if (on) next.add(name);
                       if (next.isEmpty) return; // "none" is not a choice; use "all" or pick some
@@ -425,18 +438,20 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               ],
             ),
           ),
+        ]),
 
         // ── Check-ins and data ─────────────────────────────────────────────
         const SectionHeader('CHECK-INS & DATA'),
+        _Group(children: [
         SwitchListTile(
-          secondary: const Icon(Icons.waving_hand_outlined),
+          secondary: IconBadge(Icons.waving_hand_outlined, color: context.brand.child),
           title: const Text('Check-ins'),
           subtitle: const Text('Send your child a gentle "how are you?"'),
           value: _draft['checkins_enabled'] != false,
           onChanged: (v) => _set('checkins_enabled', v),
         ),
         ListTile(
-          leading: const Icon(Icons.auto_delete_outlined),
+          leading: IconBadge(Icons.auto_delete_outlined, color: c.onSurfaceVariant),
           title: const Text('Keep alerts for'),
           subtitle: Slider(
             value: retention.toDouble(),
@@ -448,8 +463,9 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
           ),
           trailing: Text('$retention d', style: context.text.labelLarge),
         ),
+        ]),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
           child: Text(
             'Older alerts, messages and check-ins are deleted automatically. '
             'The server never keeps them longer than $maxDays days.',
@@ -471,7 +487,7 @@ class _TimeRange extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.xl + Space.xl, 0, Space.lg, Space.sm),
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
       child: Row(
         children: [
           Expanded(
@@ -490,6 +506,31 @@ class _TimeRange extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A settings section: rows inside one rounded card. Rows that appear or
+/// disappear (e.g. the time range under a switch) animate the card's height.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+      child: Card(
+        child: AnimatedSize(
+          duration: Motion.of(context, Motion.medium),
+          curve: Motion.curve,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
       ),
     );
   }
