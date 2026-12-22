@@ -165,36 +165,12 @@ class AlertTile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: Space.sm + 2),
-                          Row(
-                            children: [
-                              if (a.isTest)
-                                const TestBadge()
-                              else
-                                SeverityChip(a.severity, repeated: a.repeated, dense: true),
-                              const SizedBox(width: Space.sm),
-                              Icon(Icons.person_outline_rounded, size: 14, color: c.onSurfaceVariant),
-                              const SizedBox(width: Space.xxs),
-                              Flexible(
-                                flex: 2,
-                                child: Text(
-                                  a.childName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.text.labelSmall?.copyWith(color: c.onSurface),
-                                ),
-                              ),
-                              const SizedBox(width: Space.xs),
-                              Expanded(
-                                flex: 3,
-                                child: Text(
-                                  '· $who',
-                                  maxLines: 1,
-                                  style: context.text.labelSmall
-                                      ?.copyWith(color: c.onSurfaceVariant),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              AnimatedSwitcher(
+                          _MetaRow(
+                            chip: a.isTest
+                                ? const TestBadge()
+                                : SeverityChip(a.severity, repeated: a.repeated, dense: true),
+                            who: '${a.childName} · $who',
+                            status: AnimatedSwitcher(
                                 duration: Motion.of(context, Motion.medium),
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(scale: anim, child: child),
@@ -218,7 +194,6 @@ class AlertTile extends StatelessWidget {
                                         ),
                                       ),
                               ),
-                            ],
                           ),
                         ],
                       ),
@@ -231,6 +206,54 @@ class AlertTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Bottom line of an alert tile: severity chip, child · app · sender, and the
+/// review icon. With large text it stacks (chip on its own line) instead of
+/// overflowing; the names always ellipsize.
+class _MetaRow extends StatelessWidget {
+  const _MetaRow({required this.chip, required this.who, required this.status});
+  final Widget chip;
+  final String who;
+  final Widget status;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final large = MediaQuery.textScalerOf(context).scale(10) > 12.5;
+    final names = Row(
+      children: [
+        Icon(Icons.person_outline_rounded, size: 14, color: c.onSurfaceVariant),
+        const SizedBox(width: Space.xxs),
+        Expanded(
+          child: Text(
+            who,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.labelSmall?.copyWith(color: c.onSurfaceVariant),
+          ),
+        ),
+        status,
+      ],
+    );
+    if (large) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          chip,
+          const SizedBox(height: Space.xs),
+          names,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        chip,
+        const SizedBox(width: Space.sm),
+        Expanded(child: names),
+      ],
     );
   }
 }

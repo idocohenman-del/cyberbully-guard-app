@@ -133,10 +133,14 @@ class SeverityChip extends StatelessWidget {
           children: [
             Icon(severity.icon, size: dense ? 12 : 16, color: fg),
             const SizedBox(width: Space.xs),
-            Text(
-              label,
-              style: (dense ? context.text.labelSmall : context.text.labelLarge)
-                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: (dense ? context.text.labelSmall : context.text.labelLarge)
+                    ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),
