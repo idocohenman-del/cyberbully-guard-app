@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import 'alerts_controller.dart';
+import 'mark_read_dialog.dart';
 
 /// Search field above the alert list plus a "Mark all read" action for
 /// whatever the current filters show. Search runs on the phone over the
@@ -65,30 +66,17 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
   Future<void> _markAll() async {
     final n = ctrl.visibleUnread;
     if (n == 0) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.done_all),
-        title: Text('Mark $n alert${n == 1 ? '' : 's'} as read?'),
-        content: Text(ctrl.filter.isEmpty
-            ? 'Every unread alert is marked as read. Their review status doesn\'t change.'
-            : 'Only the unread alerts that match your filters are marked as read.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark read')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+    final count = await askMarkReadCount(context, unread: n, filtered: !ctrl.filter.isEmpty);
+    if (count == null || !mounted) return;
     setState(() => _marking = true);
-    final done = await ctrl.markAllRead(); // failures are rolled back per alert
+    final done = await ctrl.markAllRead(limit: count); // failures are rolled back per alert
     if (!mounted) return;
     setState(() => _marking = false);
     showSnack(
         context,
-        done == n
+        done == count
             ? 'Marked $done as read.'
-            : 'Marked $done of $n as read. Check your connection and try again.',
+            : 'Marked $done of $count as read. Check your connection and try again.',
         action: done > 0
             ? SnackBarAction(label: 'Undo', onPressed: () => ctrl.undoMarkAllRead())
             : null);

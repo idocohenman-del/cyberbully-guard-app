@@ -405,8 +405,10 @@ class AlertsController extends ChangeNotifier {
   /// Marks every unread alert in the current view as read (optimistic, four
   /// requests at a time). Returns how many the server accepted; the others
   /// go back to unread.
-  Future<int> markAllRead() async {
-    final targets = visible.where((a) => !a.isRead).toList();
+  /// [limit]: only the newest this many of them (the list is newest first).
+  Future<int> markAllRead({int? limit}) async {
+    var targets = visible.where((a) => !a.isRead).toList();
+    if (limit != null && limit < targets.length) targets = targets.take(limit).toList();
     _lastBulkRead = const [];
     if (targets.isEmpty) return 0;
     for (final a in targets) {
