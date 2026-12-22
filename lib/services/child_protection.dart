@@ -43,6 +43,39 @@ class ChildProtection {
     }
   }
 
+  static bool _watching = false;
+  static bool _sendingHelp = false;
+
+  /// Call once at start-up (main.dart). Whenever the native side reports a
+  /// change (and when the app comes back to the front), a help request whose
+  /// phone key was refused is sent with the child's own sign-in.
+  static void watchPendingHelp() {
+    if (_watching) return;
+    _watching = true;
+    ProtectionChannel.onStatusChanged.listen((_) => sendPendingHelp());
+  }
+
+  static Future<void> sendPendingHelp() async {
+    if (_sendingHelp || Session.role != 'child' || Session.token == null) return;
+    _sendingHelp = true;
+    try {
+      final s = await ProtectionChannel.status();
+      if (!s.helpPending || !s.helpNeedsApp) return;
+      final note = await ProtectionChannel.pendingHelpNote();
+      try {
+        final n = await ApiService.sendHelpWithSession(note);
+        await ProtectionChannel.helpFinished(sent: true, notified: n);
+      } on ApiException catch (e) {
+        // Offline: try again on the next status change. Signed out (auth): the
+        // login screen shows; the request stays until the child signs in.
+        if (e.isNetwork || e.isAuth) return;
+        await ProtectionChannel.helpFinished(sent: false);
+      }
+    } finally {
+      _sendingHelp = false;
+    }
+  }
+
   static Future<void> _forgetFamily() async {
     await Session.clearFamilyId();
     await ProtectionChannel.clear();
@@ -113,5 +146,6 @@ class ChildProtection {
     if (token != null) {
       await ProtectionChannel.configure(childToken: token, monitoredApps: apps);
     }
+    await sendPendingHelp();
   }
 }

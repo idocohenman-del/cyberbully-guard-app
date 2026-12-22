@@ -72,6 +72,13 @@ object Notices {
         }
     )
 
+    /** The phone's key was refused: opening the app sends the request with the child's sign-in. */
+    fun helpNeedsApp(ctx: Context) = show(
+        ctx, ID_HELP, "Open CyberBully Guard to send your help request",
+        "Your request is saved. Open the app and it is sent right away. " +
+            "If it's urgent, call your guardian or 1201 (ERAN)."
+    )
+
     private fun show(ctx: Context, id: Int, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

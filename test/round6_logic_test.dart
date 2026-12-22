@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cyberbully_guard/models/alert.dart';
 import 'package:cyberbully_guard/models/family.dart';
 import 'package:cyberbully_guard/services/guardian_reminders.dart';
+import 'package:cyberbully_guard/services/protection_channel.dart';
 import 'package:cyberbully_guard/services/weekly_summary.dart';
 
 void main() {
@@ -91,5 +92,11 @@ void main() {
       expect(WeeklySummary.build([a(0)], now: now).trend, 'new');
       expect(WeeklySummary.build([a(8), a(9), a(10)], now: now).trend, 'down');
     });
+  });
+
+  test('a refused help request is flagged for the app to send', () {
+    final s = ProtectionStatus.fromMap({'helpPending': true, 'helpNeedsApp': true});
+    expect(s.helpPending && s.helpNeedsApp, isTrue);
+    expect(ProtectionStatus.fromMap(const {}).helpNeedsApp, isFalse);
   });
 }

@@ -18,8 +18,11 @@ void main() {
       for (final c in [408, 429, 500, 502, 503]) {
         expect(HelpRetry.decide(c, fresh), HelpAction.retry, reason: '$c');
       }
-      for (final c in [400, 401, 403, 404, 422]) {
+      for (final c in [400, 404, 422]) {
         expect(HelpRetry.decide(c, fresh), HelpAction.giveUp, reason: '$c');
+      }
+      for (final c in [401, 403]) {
+        expect(HelpRetry.decide(c, fresh), HelpAction.needsApp, reason: '$c');
       }
       expect(HelpRetry.decide(null, const Duration(hours: 49)), HelpAction.giveUp);
       expect(HelpRetry.decide(201, const Duration(hours: 49)), HelpAction.giveUp);

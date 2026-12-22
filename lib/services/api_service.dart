@@ -578,6 +578,14 @@ class ApiService {
     }
   }
 
+  /// The pending "I need help" whose device token was refused, sent with the
+  /// child's own sign-in. Returns how many guardians were notified.
+  static Future<int> sendHelpWithSession(String? note) async {
+    final data = await _send('POST', '/alerts/help',
+        body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()});
+    return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
+  }
+
   /// Shown when "I need help" was kept for later (see [sendHelpRequest]).
   static const helpQueuedMessage =
       'No connection right now, so your request is saved on this phone. It is sent '

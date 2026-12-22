@@ -63,9 +63,19 @@ class MainActivity : FlutterActivity() {
                         "listenerLostAt" to ProtectionPrefs.listenerLostAt(this),
                         "helpPending" to HelpQueue.isPending(this),
                         "helpQueuedAt" to HelpQueue.queuedAt(this),
+                        "helpNeedsApp" to HelpQueue.needsApp(this),
                     )
                 )
                 "queueHelp" -> result.success(HelpQueue.queue(this, call.argument<String>("note")))
+                "pendingHelpNote" -> result.success(HelpQueue.note(this))
+                "helpFinished" -> {
+                    HelpQueue.finishedByApp(
+                        this,
+                        call.argument<Boolean>("sent") ?: false,
+                        call.argument<Int>("notified") ?: 0,
+                    )
+                    result.success(null)
+                }
                 "rebindListener" -> {
                     ListenerWatch.rebind(this) // no notice: the child is looking at the app
                     result.success(null)
@@ -119,6 +129,12 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back in the app (e.g. from a notice): let Dart re-check status and pending help.
+        NativeBridge.statusChanged()
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
