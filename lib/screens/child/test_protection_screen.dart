@@ -72,7 +72,7 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
     final overall = _serverError != null ? CheckState.fail : ProtectionTest.overall(all);
     return Scaffold(
       appBar: AppBar(title: const Text('Test protection')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: [
@@ -166,7 +166,7 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

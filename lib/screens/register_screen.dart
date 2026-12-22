@@ -70,7 +70,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(title: const Text('Create account')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         top: false,
         child: Center(
           child: SingleChildScrollView(
@@ -322,7 +322,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

@@ -29,11 +29,11 @@ class ReportsScreen extends StatelessWidget {
     if (tabs.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('Reports')),
-        body: const MessageView(
+        body: ReadableWidth(child: const MessageView(
           icon: Icons.update,
           title: 'Not available yet',
           body: 'Your server version does not have reports yet.',
-        ),
+        )),
       );
     }
     return DefaultTabController(
@@ -41,12 +41,12 @@ class ReportsScreen extends StatelessWidget {
       initialIndex: initialTab < 0 ? 0 : (initialTab >= tabs.length ? tabs.length - 1 : initialTab),
       child: Scaffold(
         appBar: AppBar(title: const Text('Reports'), bottom: TabBar(tabs: tabs)),
-        body: TabBarView(
+        body: ReadableWidth(child: TabBarView(
           children: [
             if (hasWellbeing) _WellbeingView(children: children),
             if (hasInsights) _InsightsView(children: children),
           ],
-        ),
+        )),
       ),
     );
   }

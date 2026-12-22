@@ -14,7 +14,7 @@ class AboutPrivacyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('About & privacy')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.only(bottom: Space.xxl),
           children: [
@@ -68,7 +68,7 @@ class AboutPrivacyScreen extends StatelessWidget {
             const VersionInfoCard(),
           ],
         ),
-      ),
+      )),
     );
   }
 }

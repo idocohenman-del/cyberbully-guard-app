@@ -32,7 +32,7 @@ class SupportScreen extends StatelessWidget {
     final brand = context.brand;
     return Scaffold(
       appBar: AppBar(title: const Text('Get support')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: [
@@ -170,7 +170,7 @@ class SupportScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

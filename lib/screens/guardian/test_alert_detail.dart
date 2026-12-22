@@ -46,7 +46,7 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Test alert')),
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.all(Space.lg),
         children: [
           FadeSlideIn(
@@ -97,7 +97,7 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
             label: const Text('Got it, remove test alert'),
           ),
         ],
-      ),
+      )),
     );
   }
 }

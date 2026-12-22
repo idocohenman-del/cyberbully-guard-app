@@ -1354,3 +1354,27 @@ class UpdatingBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// Comfortable reading width on tablets and landscape: content is centred
+/// and capped at [maxWidth]; on phones it is passed through unchanged.
+class ReadableWidth extends StatelessWidget {
+  const ReadableWidth({super.key, required this.child, this.maxWidth = 640});
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!box.hasBoundedWidth || box.maxWidth <= maxWidth + 40) return child;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}

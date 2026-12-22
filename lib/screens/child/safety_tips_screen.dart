@@ -22,7 +22,7 @@ class SafetyTipsScreen extends StatelessWidget {
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(title: const Text('Block, report, get help')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: [
@@ -147,7 +147,7 @@ class SafetyTipsScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

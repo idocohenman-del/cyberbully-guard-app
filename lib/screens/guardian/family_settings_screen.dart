@@ -155,14 +155,14 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
             ),
           ],
         ),
-        body: StateSwitcher(
+        body: ReadableWidth(child: StateSwitcher(
           stateKey: _error != null ? 'error' : (_loaded == null ? 'loading' : 'form'),
           child: _error != null
               ? ErrorView(message: _error!, onRetry: _load)
               : _loaded == null
                   ? const LoadingView()
                   : _buildForm(context, _loaded!),
-        ),
+        )),
         // Unsaved changes: a bar slides up with a big Save button.
         bottomNavigationBar: AnimatedSlide(
           offset: dirty ? Offset.zero : const Offset(0, 1.2),

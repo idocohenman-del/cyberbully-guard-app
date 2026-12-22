@@ -58,7 +58,7 @@ class _BatterySetupScreenState extends State<BatterySetupScreen> with WidgetsBin
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(title: const Text('Battery & background')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Space.xl),
           children: [
@@ -170,7 +170,7 @@ class _BatterySetupScreenState extends State<BatterySetupScreen> with WidgetsBin
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

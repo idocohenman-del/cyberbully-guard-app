@@ -289,7 +289,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
           ),
         ],
       ),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: StateSwitcher(
           stateKey: '${_linked}_${_linkError != null}',
           child: switch (_linked) {
@@ -300,7 +300,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             true => _buildProtected(context),
           },
         ),
-      ),
+      )),
     );
   }
 

@@ -102,14 +102,14 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
     final all = _all;
     return Scaffold(
       appBar: AppBar(title: const Text('Help requests')),
-      body: StateSwitcher(
+      body: ReadableWidth(child: StateSwitcher(
         stateKey: _error != null && all == null ? 'error' : (all == null ? 'loading' : 'list'),
         child: _error != null && all == null
             ? ErrorView(message: _error!, onRetry: _load)
             : all == null
                 ? const LoadingView()
                 : RefreshIndicator(onRefresh: _load, child: _list(context, all)),
-      ),
+      )),
     );
   }
 

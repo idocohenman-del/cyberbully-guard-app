@@ -62,14 +62,14 @@ class _CoachScreenState extends State<CoachScreen> {
     final plan = _plan;
     return Scaffold(
       appBar: AppBar(title: const Text('Talking about it')),
-      body: StateSwitcher(
+      body: ReadableWidth(child: StateSwitcher(
         stateKey: _error != null ? 'error' : (plan == null ? 'loading' : 'plan-${plan.ageBand}'),
         child: _error != null
             ? ErrorView(message: _error!, onRetry: _load)
             : plan == null
                 ? const LoadingView(message: 'Preparing some ideas')
                 : _build(context, plan),
-      ),
+      )),
     );
   }
 

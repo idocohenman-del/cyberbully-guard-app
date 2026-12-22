@@ -71,7 +71,7 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: RefreshIndicator(
+      body: ReadableWidth(child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -210,7 +210,7 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

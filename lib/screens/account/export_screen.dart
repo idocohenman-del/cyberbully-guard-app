@@ -68,7 +68,7 @@ class _ExportScreenState extends State<ExportScreen> {
     final s = _summary;
     return Scaffold(
       appBar: AppBar(title: const Text('Download my data')),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: [
@@ -171,7 +171,7 @@ class _ExportScreenState extends State<ExportScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 

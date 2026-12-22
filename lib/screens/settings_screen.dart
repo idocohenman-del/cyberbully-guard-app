@@ -119,7 +119,7 @@ class SettingsScreen extends StatelessWidget {
     var i = 0; // entrance stagger order
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.only(bottom: Space.xxl),
         children: [
           FadeSlideIn(
@@ -335,7 +335,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: Space.xl),
         ],
-      ),
+      )),
     );
   }
 }

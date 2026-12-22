@@ -117,7 +117,7 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
     final info = _info;
     return Scaffold(
       appBar: AppBar(title: const Text('Guardians')),
-      body: StateSwitcher(
+      body: ReadableWidth(child: StateSwitcher(
         stateKey: _error != null ? 'error' : (info == null ? 'loading' : 'list'),
         child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
@@ -198,7 +198,7 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
                     ],
                   ),
                 ),
-      ),
+      )),
     );
   }
 

@@ -138,7 +138,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
       ),
       // Review actions stay in reach at the bottom while the alert scrolls.
       bottomNavigationBar: canReview ? _actionBar(context) : null,
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.xxxl),
         children: [
           // ── Who / where / when ─────────────────────────────────────────
@@ -387,7 +387,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           else
             _TalkingTips(severity: sev),
         ],
-      ),
+      )),
     );
   }
 

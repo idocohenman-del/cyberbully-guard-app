@@ -75,7 +75,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           ),
         ],
       ),
-      body: StateSwitcher(
+      body: ReadableWidth(child: StateSwitcher(
         stateKey: _error != null ? 'error' : (list == null ? 'loading' : 'list'),
         child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
@@ -112,7 +112,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           ],
                         ),
                 ),
-      ),
+      )),
     );
   }
 }

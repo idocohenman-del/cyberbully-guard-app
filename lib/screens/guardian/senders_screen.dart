@@ -37,7 +37,7 @@ class _SendersScreenState extends State<SendersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Who sends them')),
-      body: Column(
+      body: ReadableWidth(child: Column(
         children: [
           SizedBox(
             height: 56,
@@ -139,7 +139,7 @@ class _SendersScreenState extends State<SendersScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

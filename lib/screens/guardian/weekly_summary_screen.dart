@@ -45,7 +45,7 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('This week')),
-      body: ListenableBuilder(
+      body: ReadableWidth(child: ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {
           final s = WeeklySummary.build(widget.controller.all);
@@ -264,7 +264,7 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
             ),
           );
         },
-      ),
+      )),
     );
   }
 }

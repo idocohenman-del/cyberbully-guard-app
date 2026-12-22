@@ -67,7 +67,7 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
               icon: const Icon(Icons.waving_hand_outlined),
               label: const Text('Check in'),
             ),
-      body: StateSwitcher(
+      body: ReadableWidth(child: StateSwitcher(
         stateKey: _error != null ? 'error' : (items == null ? 'loading' : 'list'),
         child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
@@ -93,7 +93,7 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
                           ),
                         ),
                 ),
-      ),
+      )),
     );
   }
 }
