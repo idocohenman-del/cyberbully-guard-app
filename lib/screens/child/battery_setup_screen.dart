@@ -118,6 +118,29 @@ class _BatterySetupScreenState extends State<BatterySetupScreen> with WidgetsBin
                 ),
               ),
             ),
+            const SizedBox(height: Space.lg),
+            // How it goes, as a 1-2-3 stepper that completes once allowed.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StepProgress(done: _exempt ? 3 : 0, total: 3, color: brand.child),
+                    const SizedBox(height: Space.lg),
+                    StepList(
+                      color: brand.child,
+                      current: _exempt ? 3 : 0,
+                      steps: const [
+                        'Tap "Allow in background" below.',
+                        'Android asks you to confirm: choose "Allow".',
+                        'Come back here. This screen updates by itself.',
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: Space.xl),
             if (!_checking && !_exempt) ...[
               FilledButton(

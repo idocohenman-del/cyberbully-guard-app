@@ -23,29 +23,6 @@ class _AccessSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget step(int n, String text) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: context.brand.calmGradient,
-                ),
-                child: Text('$n',
-                    style: context.text.labelMedium
-                        ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(width: Space.md),
-              Expanded(child: Text(text, style: context.text.bodyMedium)),
-            ],
-          ),
-        );
-
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
@@ -53,15 +30,17 @@ class _AccessSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                IconBadge(Icons.notifications_active_outlined, color: context.brand.child),
-                const SizedBox(width: Space.md),
-                Expanded(
-                  child: Text('Turn on notification access', style: context.text.titleLarge),
-                ),
-              ],
+            Center(
+              child: EmptyArt(
+                icon: Icons.notifications_active_outlined,
+                badgeIcon: Icons.shield_outlined,
+                color: context.brand.child,
+                size: 104,
+              ),
             ),
+            const SizedBox(height: Space.md),
+            Text('Turn on notification access',
+                style: context.text.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: Space.md),
             Text(
               'CyberBully Guard reads new chat notifications on this phone so it can warn your '
@@ -69,12 +48,17 @@ class _AccessSheet extends StatelessWidget {
               style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: Space.lg),
-            FadeSlideIn(index: 1, child: step(1, 'Tap "Open settings" below.')),
-            FadeSlideIn(index: 2, child: step(2, 'Find CyberBully Guard in the list and tap it.')),
-            FadeSlideIn(
-                index: 3, child: step(3, 'Switch on "Allow notification access" and confirm.')),
-            FadeSlideIn(
-                index: 4, child: step(4, 'Come back here. The app checks again by itself.')),
+            StepProgress(done: 0, total: 4, color: context.brand.child),
+            const SizedBox(height: Space.lg),
+            StepList(
+              color: context.brand.child,
+              steps: const [
+                'Tap "Open settings" below.',
+                'Find CyberBully Guard in the list and tap it.',
+                'Switch on "Allow notification access" and confirm.',
+                'Come back here. The app checks again by itself.',
+              ],
+            ),
             const SizedBox(height: Space.lg),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: context.brand.child),

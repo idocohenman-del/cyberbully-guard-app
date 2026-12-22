@@ -1176,3 +1176,136 @@ class AdaptiveSegments extends StatelessWidget {
     );
   }
 }
+
+/// "Step 2 of 3" label with an animated progress bar.
+class StepProgress extends StatelessWidget {
+  const StepProgress({super.key, required this.done, required this.total, this.color});
+  final int done;
+  final int total;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? context.colors.primary;
+    final value = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+    final label = done >= total ? 'All steps done' : 'Step ${done + 1} of $total';
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Text(label,
+              style: context.text.labelLarge?.copyWith(color: context.readable(tint))),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: Radii.chip,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: value),
+                duration: Motion.of(context, const Duration(milliseconds: 500)),
+                curve: Motion.curve,
+                builder: (context, v, _) => LinearProgressIndicator(
+                  value: v,
+                  minHeight: 6,
+                  color: tint,
+                  backgroundColor: context.colors.surfaceContainerHighest,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Numbered vertical stepper. Steps before [current] show a check, the
+/// current one is highlighted, later ones are outlined. A line joins them.
+class StepList extends StatelessWidget {
+  const StepList({super.key, required this.steps, this.current = 0, this.color});
+  final List<String> steps;
+  final int current;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tint = color ?? c.primary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          FadeSlideIn(
+            index: i,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 30,
+                    child: Column(
+                      children: [
+                        AnimatedContainer(
+                          duration: Motion.of(context, Motion.medium),
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < current
+                                ? tint
+                                : i == current
+                                    ? tint.withValues(alpha: context.isDark ? 0.28 : 0.16)
+                                    : Colors.transparent,
+                            border: Border.all(
+                              color: i <= current ? tint : c.outlineVariant,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: i < current
+                              ? Icon(Icons.check_rounded,
+                                  size: 18,
+                                  color: context.isDark ? Colors.black : Colors.white)
+                              : Text(
+                                  '${i + 1}',
+                                  style: context.text.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: i == current
+                                        ? context.readable(tint)
+                                        : c.onSurfaceVariant,
+                                  ),
+                                ),
+                        ),
+                        if (i < steps.length - 1)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: Space.xxs),
+                              color: i < current ? tint : c.outlineVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                          top: 5, bottom: i < steps.length - 1 ? Space.lg : 0),
+                      child: Text(
+                        steps[i],
+                        style: context.text.bodyMedium?.copyWith(
+                          color: i < current ? c.onSurfaceVariant : c.onSurface,
+                          fontWeight: i == current ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
