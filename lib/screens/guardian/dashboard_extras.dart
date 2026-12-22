@@ -285,6 +285,10 @@ class _OnboardingCard extends StatelessWidget {
     final c = context.colors;
     final next = onboarding.next;
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: Radii.card,
+        side: BorderSide(color: c.primary.withValues(alpha: 0.35)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),
         child: Column(
@@ -292,40 +296,59 @@ class _OnboardingCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                IconBadge(Icons.flag_outlined, color: c.primary, size: 36),
+                const SizedBox(width: Space.md),
                 Expanded(child: Text('Get set up', style: context.text.titleMedium)),
-                Text('${onboarding.doneCount}/${onboarding.items.length}',
-                    style: context.text.labelLarge?.copyWith(color: c.onSurfaceVariant)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
+                  decoration: BoxDecoration(color: c.primaryContainer, borderRadius: Radii.chip),
+                  child: Text('${onboarding.doneCount}/${onboarding.items.length}',
+                      style: context.text.labelLarge?.copyWith(color: c.onPrimaryContainer)),
+                ),
                 IconButton(
                   tooltip: 'Hide checklist',
-                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: onDismiss,
                 ),
               ],
             ),
-            const SizedBox(height: Space.xs),
+            const SizedBox(height: Space.sm),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: onboarding.progress,
-                minHeight: 6,
-                semanticsLabel: 'Setup progress',
+              borderRadius: Radii.chip,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: onboarding.progress),
+                duration: Motion.of(context, const Duration(milliseconds: 600)),
+                curve: Motion.curve,
+                builder: (context, v, _) => LinearProgressIndicator(
+                  value: v,
+                  minHeight: 8,
+                  semanticsLabel: 'Setup progress',
+                ),
               ),
             ),
             const SizedBox(height: Space.sm),
             for (final item in onboarding.items)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: Icon(
-                  item.done ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: item.done ? context.severity.safe : c.outline,
+                leading: AnimatedSwitcher(
+                  duration: Motion.of(context, Motion.medium),
+                  transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                  child: IconBadge(
+                    item.done ? Icons.check_rounded : Icons.radio_button_unchecked,
+                    key: ValueKey<bool>(item.done),
+                    color: item.done ? context.severity.safe : c.outline,
+                    size: 32,
+                  ),
                 ),
                 title: Text(
                   item.title,
                   style: item.done
-                      ? context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant)
-                      : context.text.bodyLarge,
+                      ? context.text.bodyMedium?.copyWith(
+                          color: c.onSurfaceVariant,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: c.onSurfaceVariant,
+                        )
+                      : context.text.titleSmall,
                 ),
                 subtitle: item.done || item != next ? null : Text(item.hint),
               ),
@@ -355,13 +378,18 @@ class _InviteRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
             decoration: BoxDecoration(
-              color: context.colors.surfaceContainerHighest,
-              borderRadius: Radii.card,
+              color: context.colors.primaryContainer,
+              borderRadius: Radii.field,
             ),
             child: SelectableText(
               c,
               textAlign: TextAlign.center,
-              style: context.text.titleLarge?.copyWith(letterSpacing: 4),
+              maxLines: 1,
+              style: context.text.titleLarge?.copyWith(
+                letterSpacing: 4,
+                fontWeight: FontWeight.w800,
+                color: context.colors.onPrimaryContainer,
+              ),
             ),
           ),
         ),
@@ -370,6 +398,7 @@ class _InviteRow extends StatelessWidget {
           tooltip: 'Copy invite code',
           icon: const Icon(Icons.copy),
           onPressed: () async {
+            tapFeedback();
             await Clipboard.setData(ClipboardData(text: c));
             if (context.mounted) showSnack(context, 'Invite code copied.');
           },
@@ -404,8 +433,12 @@ class _ScheduleBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(holding ? Icons.bedtime_outlined : Icons.school_outlined,
-                color: c.onSecondaryContainer),
+            IconBadge(
+              holding ? Icons.bedtime_outlined : Icons.school_outlined,
+              color: c.onSecondaryContainer,
+              background: c.onSecondaryContainer.withValues(alpha: 0.10),
+              size: 36,
+            ),
             const SizedBox(width: Space.md),
             Expanded(
               child: Text(text,
@@ -442,7 +475,7 @@ class _SummaryCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
               child: Row(
                 children: [
-                  Icon(Icons.today_outlined, color: c.onSurfaceVariant),
+                  IconBadge(Icons.today_outlined, color: c.primary, size: 36),
                   const SizedBox(width: Space.md),
                   Expanded(
                     child: Column(
@@ -469,14 +502,7 @@ class _SummaryCard extends StatelessWidget {
             ),
           for (final k in kids)
             ListTile(
-              leading: CircleAvatar(
-                radius: 16,
-                backgroundColor: context.brand.childContainer,
-                child: Text(
-                  k.firstName.isEmpty ? '?' : k.firstName[0].toUpperCase(),
-                  style: TextStyle(color: context.brand.child, fontWeight: FontWeight.w700),
-                ),
-              ),
+              leading: InitialAvatar(k.firstName, radius: 18),
               title: Text('${k.firstName}: ${k.alertsTotal} this week'),
               subtitle: Text(trendLabel(k.trend, current: k.alertsTotal, previous: k.previousTotal) +
                   (k.previousTotal > 0 ? ' (${k.previousTotal} last week)' : '')),
@@ -525,6 +551,9 @@ class _TrendIcon extends StatelessWidget {
       'new' => (Icons.fiber_new_outlined, context.severity.low, 'New'),
       _ => (Icons.trending_flat, context.colors.onSurfaceVariant, 'Steady'),
     };
-    return Icon(icon, color: color, semanticLabel: label);
+    return Semantics(
+      label: label,
+      child: ExcludeSemantics(child: IconBadge(icon, color: color, size: 32)),
+    );
   }
 }
