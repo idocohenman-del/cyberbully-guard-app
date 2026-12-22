@@ -136,6 +136,8 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           ),
         ],
       ),
+      // Review actions stay in reach at the bottom while the alert scrolls.
+      bottomNavigationBar: canReview ? _actionBar(context) : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.xxxl),
         children: [
@@ -365,49 +367,6 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           ],
 
           // ── Actions ────────────────────────────────────────────────────
-          if (canReview) ...[
-            AnimatedSwitcher(
-              duration: Motion.of(context, Motion.medium),
-              child: a.status == AlertStatus.open
-                  ? Column(
-                      key: const ValueKey('open'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  tapFeedback();
-                                  _review(AlertStatus.resolved);
-                                },
-                          icon: const Icon(Icons.task_alt),
-                          label: const Text('Mark resolved'),
-                        ),
-                        const SizedBox(height: Space.md),
-                        OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  tapFeedback();
-                                  _review(AlertStatus.falsePositive);
-                                },
-                          icon: const Icon(Icons.thumb_down_alt_outlined),
-                          label: const Text('Not bullying (false alarm)'),
-                        ),
-                      ],
-                    )
-                  : SizedBox(
-                      key: const ValueKey('reviewed'),
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : () => _setStatus(AlertStatus.open),
-                        icon: const Icon(Icons.undo),
-                        label: const Text('Reopen'),
-                      ),
-                    ),
-            ),
-            const SizedBox(height: Space.md),
-          ],
           TextButton.icon(
             onPressed: _busy ? null : _delete,
             icon: Icon(Icons.delete_outline, color: c.error),
@@ -428,6 +387,89 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           else
             _TalkingTips(severity: sev),
         ],
+      ),
+    );
+  }
+
+  Widget _actionBar(BuildContext context) {
+    final c = context.colors;
+    final open = a.status == AlertStatus.open;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.isDark ? c.surfaceContainerLow : c.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: context.brand.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.md),
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.medium),
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SizeTransition(sizeFactor: anim, axisAlignment: -1, child: child),
+            ),
+            child: open
+                ? Row(
+                    key: const ValueKey('open'),
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  tapFeedback();
+                                  _review(AlertStatus.falsePositive);
+                                },
+                          icon: const Icon(Icons.thumb_down_alt_outlined),
+                          label: const Text('Not bullying'),
+                        ),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  tapFeedback();
+                                  _review(AlertStatus.resolved);
+                                },
+                          icon: const Icon(Icons.task_alt),
+                          label: const Text('Mark resolved'),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    key: ValueKey<AlertStatus>(a.status),
+                    children: [
+                      Icon(
+                        a.status == AlertStatus.resolved
+                            ? Icons.task_alt
+                            : Icons.thumb_down_alt_outlined,
+                        color: a.status == AlertStatus.resolved
+                            ? context.brand.success
+                            : c.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Text(a.status.label,
+                            style: context.text.titleSmall, overflow: TextOverflow.ellipsis),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                tapFeedback();
+                                _setStatus(AlertStatus.open);
+                              },
+                        icon: const Icon(Icons.undo),
+                        label: const Text('Reopen'),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
       ),
     );
   }
