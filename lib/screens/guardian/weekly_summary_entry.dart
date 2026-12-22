@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 import 'alerts_controller.dart';
 import 'weekly_summary_screen.dart';
 
@@ -16,17 +17,21 @@ class WeeklySummaryEntry extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
       child: Card(
         child: ListTile(
-          leading: const Icon(Icons.calendar_view_week_outlined),
+          contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+          leading: IconBadge(Icons.calendar_view_week_outlined, color: context.colors.primary),
           title: const Text('This week at a glance'),
           subtitle: const Text('Categories and children, compared with last week'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
+          trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+          onTap: () {
+            tapFeedback();
+            Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) =>
                   WeeklySummaryScreen(controller: controller, onOpenReports: onOpenReports),
             ),
-          ),
+          );
+          },
         ),
       ),
     );

@@ -63,33 +63,48 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
               padding: const EdgeInsets.only(bottom: Space.xxl),
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(Space.lg),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text('${s.thisWeek}', style: context.text.displaySmall),
-                              const SizedBox(width: Space.sm),
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: Space.xs),
-                                child: Text('alerts in 7 days', style: context.text.titleMedium),
-                              ),
-                              const Spacer(),
-                              _Trend(trend: s.trend),
-                            ],
-                          ),
-                          const SizedBox(height: Space.sm),
-                          for (final line in s.highlights())
-                            Padding(
-                              padding: const EdgeInsets.only(top: Space.xs),
-                              child: Text(line, style: context.text.bodyMedium),
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+                  child: FadeSlideIn(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: context.brand.heroGradient,
+                        borderRadius: Radii.hero,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(Space.xl),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '${s.thisWeek}',
+                                  style: context.text.displaySmall?.copyWith(color: Colors.white),
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Flexible(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: Space.xs),
+                                    child: Text('alerts in 7 days',
+                                        style: context.text.titleMedium
+                                            ?.copyWith(color: Colors.white)),
+                                  ),
+                                ),
+                                const SizedBox(width: Space.sm),
+                                _Trend(trend: s.trend, onGradient: true),
+                              ],
                             ),
-                        ],
+                            const SizedBox(height: Space.sm),
+                            for (final line in s.highlights())
+                              Padding(
+                                padding: const EdgeInsets.only(top: Space.xs),
+                                child: Text(line,
+                                    style: context.text.bodyMedium?.copyWith(
+                                        color: Colors.white.withValues(alpha: 0.9))),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -103,9 +118,11 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                         children: [
                           for (final cat in s.categories)
                             ListTile(
-                              dense: true,
+                              leading: IconBadge(CategoryStyle.icon(cat.category),
+                                  color: CategoryStyle.hue(cat.category), size: 36),
                               title: Text(categoryName(cat.category)),
                               subtitle: _Bars(
+                                  color: CategoryStyle.hue(cat.category),
                                   thisWeek: cat.thisWeek,
                                   lastWeek: cat.lastWeek,
                                   max: s.categories
@@ -113,7 +130,8 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                                       .fold<int>(1, (m, v) => v > m ? v : m)),
                               trailing: Text(
                                 '${cat.thisWeek} / ${cat.lastWeek}',
-                                style: context.text.labelLarge,
+                                style:
+                                    context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
                               ),
                             ),
                         ],
@@ -135,10 +153,13 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                         children: [
                           for (final k in s.children)
                             ListTile(
+                              leading: InitialAvatar(k.name),
                               title: Text(k.name),
                               subtitle: Text('${k.lastWeek} last week'
                                   '${k.high > 0 ? ' · ${k.high} high severity' : ''}'),
-                              trailing: Text('${k.thisWeek}', style: context.text.titleLarge),
+                              trailing: Text('${k.thisWeek}',
+                                  style: context.text.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w800)),
                             ),
                         ],
                       ),
@@ -176,7 +197,10 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                   Padding(
                     padding: const EdgeInsets.all(Space.lg),
                     child: OutlinedButton.icon(
-                      onPressed: () => widget.onOpenReports!(1),
+                      onPressed: () {
+                        tapFeedback();
+                        widget.onOpenReports!(1);
+                      },
                       icon: const Icon(Icons.insights),
                       label: const Text('See patterns by app and time of day'),
                     ),
@@ -200,8 +224,9 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
 }
 
 class _Trend extends StatelessWidget {
-  const _Trend({required this.trend});
+  const _Trend({required this.trend, this.onGradient = false});
   final String trend;
+  final bool onGradient;
 
   @override
   Widget build(BuildContext context) {
@@ -211,33 +236,59 @@ class _Trend extends StatelessWidget {
       'new' => (Icons.fiber_new_outlined, context.severity.low, 'New this week'),
       _ => (Icons.trending_flat, context.colors.onSurfaceVariant, 'About the same'),
     };
+    if (onGradient) {
+      return Tooltip(
+        message: label,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.18),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+          ),
+          child: Icon(icon, color: Colors.white, size: 26, semanticLabel: label),
+        ),
+      );
+    }
     return Tooltip(message: label, child: Icon(icon, color: color, size: 32, semanticLabel: label));
   }
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.thisWeek, required this.lastWeek, required this.max});
+  const _Bars({
+    required this.thisWeek,
+    required this.lastWeek,
+    required this.max,
+    this.color,
+  });
   final int thisWeek;
   final int lastWeek;
   final int max;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget bar(int v, Color color) => ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: max <= 0 ? 0 : v / max,
-            minHeight: 6,
-            color: color,
-            backgroundColor: c.surfaceContainerHighest,
+          borderRadius: Radii.bar,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: max <= 0 ? 0 : v / max),
+            duration: Motion.of(context, const Duration(milliseconds: 600)),
+            curve: Motion.curve,
+            builder: (context, t, _) => LinearProgressIndicator(
+              value: t,
+              minHeight: 6,
+              color: color,
+              backgroundColor: c.surfaceContainerHighest,
+            ),
           ),
         );
     return Padding(
       padding: const EdgeInsets.only(top: Space.xs),
       child: Column(
         children: [
-          bar(thisWeek, c.primary),
+          bar(thisWeek, color ?? c.primary),
           const SizedBox(height: Space.xxs),
           bar(lastWeek, c.outline),
         ],
