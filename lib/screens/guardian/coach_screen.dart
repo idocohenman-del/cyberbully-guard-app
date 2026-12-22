@@ -165,7 +165,7 @@ class _CoachScreenState extends State<CoachScreen> {
               items: plan.ifNotReady),
         ),
         if (plan.resources.isNotEmpty) ...[
-          const SectionHeader('IF YOU NEED SUPPORT'),
+          const SectionHeader('IF YOU NEED SUPPORT', inset: false),
           Card(
             child: Column(
               children: [

@@ -185,9 +185,13 @@ class CategoryChip extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.trailing});
+  const SectionHeader(this.title, {super.key, this.trailing, this.inset = true});
   final String title;
   final Widget? trailing;
+
+  /// false inside a list that already has side padding, so the header lines
+  /// up with the cards instead of being indented twice.
+  final bool inset;
 
   /// Callers pass "LAST 7 DAYS"; show it as "Last 7 days" (calmer to read).
   static String _pretty(String t) {
@@ -199,7 +203,9 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.lg + Space.xxs, Space.xl, Space.sm, Space.sm),
+      padding: inset
+          ? const EdgeInsets.fromLTRB(Space.lg + Space.xxs, Space.xl, Space.sm, Space.sm)
+          : const EdgeInsets.fromLTRB(Space.xxs, Space.xl, 0, Space.sm),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 40),
         child: Row(

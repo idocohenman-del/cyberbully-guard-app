@@ -61,7 +61,7 @@ class SupportScreen extends StatelessWidget {
                 label: const Text('Tell my guardian I need help'),
               ),
             ],
-            const SectionHeader('TALK TO SOMEONE YOU TRUST'),
+            const SectionHeader('TALK TO SOMEONE YOU TRUST', inset: false),
             Card(
               child: Column(
                 children: [
@@ -85,7 +85,7 @@ class SupportScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionHeader('HELPLINES IN ISRAEL'),
+            const SectionHeader('HELPLINES IN ISRAEL', inset: false),
             Card(
               child: Column(
                 children: [
@@ -132,7 +132,7 @@ class SupportScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionHeader('IF SOMEONE IS HURTING YOU ONLINE'),
+            const SectionHeader('IF SOMEONE IS HURTING YOU ONLINE', inset: false),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(Space.lg),

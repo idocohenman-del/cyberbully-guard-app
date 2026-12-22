@@ -93,7 +93,7 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
                     )
                   : const SizedBox(width: double.infinity),
             ),
-            const SectionHeader('ON THIS PHONE'),
+            const SectionHeader('ON THIS PHONE', inset: false),
             Card(
               child: Column(
                 children: [
@@ -105,7 +105,7 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
                 ],
               ),
             ),
-            const SectionHeader('THROUGH THE SERVER'),
+            const SectionHeader('THROUGH THE SERVER', inset: false),
             Card(
               child: _running
                   ? Padding(

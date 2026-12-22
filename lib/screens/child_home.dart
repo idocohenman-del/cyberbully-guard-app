@@ -428,7 +428,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
               ),
             ),
           ],
-          const SectionHeader('CHECKLIST'),
+          const SectionHeader('CHECKLIST', inset: false),
           FadeSlideIn(
             index: 2,
             child: Card(

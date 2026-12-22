@@ -36,7 +36,7 @@ class SafetyTipsScreen extends StatelessWidget {
                     'in any order, and you never have to deal with it alone.',
               ),
             ),
-            const SectionHeader('FIRST'),
+            const SectionHeader('FIRST', inset: false),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(Space.lg),
@@ -69,7 +69,7 @@ class SafetyTipsScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SectionHeader('BLOCK AND REPORT'),
+            const SectionHeader('BLOCK AND REPORT', inset: false),
             Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -96,7 +96,7 @@ class SafetyTipsScreen extends StatelessWidget {
               child: Text(SafetyTips.menusChangeNote,
                   style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
             ),
-            const SectionHeader('TALK TO SOMEONE'),
+            const SectionHeader('TALK TO SOMEONE', inset: false),
             Card(
               child: Column(
                 children: [

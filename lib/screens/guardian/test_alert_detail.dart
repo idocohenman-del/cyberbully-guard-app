@@ -64,7 +64,7 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
             'out of your summaries and reports.',
             style: context.text.bodyLarge,
           ),
-          const SectionHeader('WHAT THIS CONFIRMS'),
+          const SectionHeader('WHAT THIS CONFIRMS', inset: false),
           FadeSlideIn(
             index: 1,
             child: Card(
