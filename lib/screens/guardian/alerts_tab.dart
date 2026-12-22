@@ -119,10 +119,18 @@ class _AlertsTabState extends State<AlertsTab> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.only(top: Space.xs, bottom: 96),
                             itemCount: items.length + 1,
+                            // Rows keep their state (and don't re-animate) when
+                            // an alert above them is deleted or changes.
+                            findChildIndexCallback: (key) {
+                              if (key is! ValueKey<String>) return null;
+                              final i = items.indexWhere((a) => a.id == key.value);
+                              return i < 0 ? null : i;
+                            },
                             itemBuilder: (_, i) {
                               if (i == items.length) return _footer(context);
                               final a = items[i];
                               return FadeSlideIn(
+                                key: ValueKey<String>(a.id),
                                 index: i,
                                 child: AlertTile(alert: a, onTap: () => widget.onOpen(a)),
                               );

@@ -21,19 +21,27 @@ class AlertBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final sev = context.severity.of(alert.severity);
     final c = context.colors;
-    return Container(
+    final iconColor = muted
+        ? c.onSurfaceVariant
+        : Color.lerp(sev, context.isDark ? Colors.white : Colors.black, context.isDark ? 0.2 : 0.25);
+    // Animated so a status change (e.g. resolved -> muted) fades in place.
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.medium),
+      curve: Motion.curve,
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: muted ? c.surfaceContainerHighest : sev.withValues(alpha: context.isDark ? 0.24 : 0.16),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
-      child: Icon(
-        CategoryStyle.icon(alert.primaryCategory),
-        size: size * 0.52,
-        color: muted
-            ? c.onSurfaceVariant
-            : Color.lerp(sev, context.isDark ? Colors.white : Colors.black, context.isDark ? 0.2 : 0.25),
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: iconColor),
+        duration: Motion.of(context, Motion.medium),
+        builder: (context, color, _) => Icon(
+          CategoryStyle.icon(alert.primaryCategory),
+          size: size * 0.52,
+          color: color,
+        ),
       ),
     );
   }
@@ -63,20 +71,26 @@ class AlertTile extends StatelessWidget {
             'on $who, $time${reviewed ? ', ${a.status.label}' : ''}',
         excludeSemantics: true,
         child: PressScale(
-          child: Card(
-            color: unread
-                ? Color.alphaBlend(
-                    c.primary.withValues(alpha: context.isDark ? 0.10 : 0.045),
-                    c.surfaceContainerLow,
-                  )
-                : null,
-            shape: RoundedRectangleBorder(
+          // Read / unread and review changes animate in place (no jump).
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.medium),
+            curve: Motion.curve,
+            decoration: BoxDecoration(
+              color: unread
+                  ? Color.alphaBlend(
+                      c.primary.withValues(alpha: context.isDark ? 0.10 : 0.045),
+                      c.surfaceContainerLow,
+                    )
+                  : c.surfaceContainerLow,
               borderRadius: Radii.card,
-              side: BorderSide(
+              border: Border.all(
                 color: unread ? c.primary.withValues(alpha: 0.28) : context.brand.hairline,
               ),
             ),
-            child: InkWell(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+              borderRadius: Radii.card,
               onTap: () {
                 tapFeedback();
                 onTap();
@@ -98,16 +112,19 @@ class AlertTile extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  categoryName(a.primaryCategory) +
-                                      (a.categories.length > 1
-                                          ? ' +${a.categories.length - 1}'
-                                          : ''),
-                                  maxLines: 1,
-                                  style: context.text.titleSmall?.copyWith(
+                                child: AnimatedDefaultTextStyle(
+                                  duration: Motion.of(context, Motion.medium),
+                                  style: context.text.titleSmall!.copyWith(
                                     fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
+                                  child: Text(
+                                    categoryName(a.primaryCategory) +
+                                        (a.categories.length > 1
+                                            ? ' +${a.categories.length - 1}'
+                                            : ''),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: Space.sm),
@@ -117,15 +134,21 @@ class AlertTile extends StatelessWidget {
                                   color: unread ? c.primary : c.onSurfaceVariant,
                                 ),
                               ),
-                              if (unread) ...[
-                                const SizedBox(width: Space.xs + 2),
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration:
-                                      BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                              // Unread dot shrinks away when the alert is read.
+                              AnimatedScale(
+                                scale: unread ? 1 : 0,
+                                duration: Motion.of(context, Motion.medium),
+                                curve: Motion.curve,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(start: Space.xs + 2),
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration:
+                                        BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                                  ),
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                           const SizedBox(height: Space.xs),
@@ -171,21 +194,30 @@ class AlertTile extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              if (reviewed) ...[
-                                const SizedBox(width: Space.xs),
-                                Tooltip(
-                                  message: a.status.label,
-                                  child: Icon(
-                                    a.status == AlertStatus.resolved
-                                        ? Icons.task_alt
-                                        : Icons.thumb_down_alt_outlined,
-                                    size: 16,
-                                    color: a.status == AlertStatus.resolved
-                                        ? context.brand.success
-                                        : c.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                              AnimatedSwitcher(
+                                duration: Motion.of(context, Motion.medium),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(scale: anim, child: child),
+                                child: !reviewed
+                                    ? const SizedBox.shrink(key: ValueKey('open'))
+                                    : Padding(
+                                        key: ValueKey<AlertStatus>(a.status),
+                                        padding:
+                                            const EdgeInsetsDirectional.only(start: Space.xs),
+                                        child: Tooltip(
+                                          message: a.status.label,
+                                          child: Icon(
+                                            a.status == AlertStatus.resolved
+                                                ? Icons.task_alt
+                                                : Icons.thumb_down_alt_outlined,
+                                            size: 16,
+                                            color: a.status == AlertStatus.resolved
+                                                ? context.brand.success
+                                                : c.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                              ),
                             ],
                           ),
                         ],
@@ -194,6 +226,7 @@ class AlertTile extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ),
