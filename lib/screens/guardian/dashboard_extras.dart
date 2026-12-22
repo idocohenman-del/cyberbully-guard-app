@@ -381,16 +381,19 @@ class _InviteRow extends StatelessWidget {
               color: context.colors.primaryContainer,
               borderRadius: Radii.field,
             ),
-            child: SelectableText(
+            child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
               c,
-              textAlign: TextAlign.center,
-              maxLines: 1,
+                            maxLines: 1,
               style: context.text.titleLarge?.copyWith(
                 letterSpacing: 4,
                 fontWeight: FontWeight.w800,
                 color: context.colors.onPrimaryContainer,
               ),
             ),
+                  ),
           ),
         ),
         const SizedBox(width: Space.sm),

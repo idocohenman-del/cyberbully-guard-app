@@ -496,6 +496,9 @@ class _TimeRange extends StatelessWidget {
           Expanded(
             child: OutlinedButton.icon(
               onPressed: onStart,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              ),
               icon: const Icon(Icons.schedule, size: 18),
               label: Text('From $start'),
             ),
@@ -504,6 +507,9 @@ class _TimeRange extends StatelessWidget {
           Expanded(
             child: OutlinedButton.icon(
               onPressed: onEnd,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+              ),
               icon: const Icon(Icons.schedule, size: 18),
               label: Text('To $end'),
             ),

@@ -138,7 +138,10 @@ class _InviteCard extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: SelectableText(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
                   code,
                   maxLines: 1,
                   style: context.text.headlineMedium?.copyWith(
@@ -147,6 +150,7 @@ class _InviteCard extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
+                  ),
               ),
               IconButton(
                 tooltip: 'Copy invite code',
@@ -278,60 +282,89 @@ class _LinkedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final dot = switch (child.protection.state) {
+      'on' => context.severity.safe,
+      'attention' => context.severity.low,
+      'off' || 'silent' => context.severity.medium,
+      _ => c.outline,
+    };
+    final status = child.protection.state != 'unknown'
+        ? child.protection.label
+        : child.lastSeen == null
+            ? 'Linked'
+            : 'Phone checked in ${relativeTime(child.lastSeen!)}';
+    // Name + status on top, actions as labelled buttons below: reads well
+    // at large text sizes (no squeezed icon-only trailing area).
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
       child: Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
-          leading: InitialAvatar(child.name, radius: 22),
-          title: Text(child.name.isEmpty ? 'Child' : child.name),
-          subtitle: Column(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.sm, Space.xs),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: switch (child.protection.state) {
-                        'on' => context.severity.safe,
-                        'attention' => context.severity.low,
-                        'off' || 'silent' => context.severity.medium,
-                        _ => context.colors.outline,
-                      },
+                  InitialAvatar(child.name, radius: 22),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(child.name.isEmpty ? 'Child' : child.name,
+                            style: context.text.titleMedium),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+                            ),
+                            const SizedBox(width: Space.xs + 2),
+                            Flexible(
+                              child: Text(status,
+                                  style: context.text.bodyMedium
+                                      ?.copyWith(color: c.onSurfaceVariant)),
+                            ),
+                          ],
+                        ),
+                        if (child.protection.state != 'on')
+                          for (final r in child.protection.reasons.take(2))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(r, style: context.text.bodySmall),
+                            ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: Space.xs + 2),
-                  Flexible(
-                    child: Text(child.protection.state != 'unknown'
-                        ? child.protection.label
-                        : child.lastSeen == null
-                            ? 'Linked'
-                            : 'Phone checked in ${relativeTime(child.lastSeen!)}'),
                   ),
                 ],
               ),
-              for (final r in child.protection.reasons.take(2))
-                if (child.protection.state != 'on')
-                  Text(r, style: context.text.bodySmall),
-            ],
-          ),
-          isThreeLine: child.protection.state != 'on' && child.protection.reasons.isNotEmpty,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onCheckin != null)
-                IconButton(
-                  icon: const Icon(Icons.waving_hand_outlined),
-                  tooltip: 'Send a check-in',
-                  onPressed: onCheckin,
-                ),
-              IconButton(
-                icon: const Icon(Icons.person_remove_outlined),
-                tooltip: 'Remove from family',
-                onPressed: () => _remove(context),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: Space.xs,
+                children: [
+                  if (onCheckin != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.waving_hand_outlined, size: 18),
+                      label: const Text('Check in'),
+                      onPressed: () {
+                        tapFeedback();
+                        onCheckin!();
+                      },
+                    ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: c.onSurfaceVariant),
+                    icon: const Icon(Icons.person_remove_outlined, size: 18),
+                    label: const Text('Remove'),
+                    onPressed: () => _remove(context),
+                  ),
+                ],
+              ),
               ),
             ],
           ),

@@ -235,10 +235,14 @@ class _CodeCard extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: SelectableText(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
                     code,
                     style: context.text.headlineSmall?.copyWith(
                         letterSpacing: 3, fontWeight: FontWeight.w800, color: Colors.white),
+                  ),
                   ),
                 ),
                 IconButton(
