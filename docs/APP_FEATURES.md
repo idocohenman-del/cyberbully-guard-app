@@ -25,13 +25,13 @@ This file describes the Flutter app in this repository. The backend (FastAPI) is
   - urgent-only mode;
   - a daily summary;
   - which apps are checked;
-  - retention;
-  - co-guardians.
-- **Children's phones.** The protection state of each phone (on, needs attention, off, not checking in), a protection history, and a way to remove a lost phone. Guardians get a notification when a phone stops protecting.
+  - retention.
+- **Co-guardians.** Invite a second guardian with a one-time code, or join another guardian's family (Settings → Guardians).
+- **Children's phones.** The protection state of each phone (on, needs attention, off, not checking in), its app and Android version, a protection history, and a way to remove a lost phone. Guardians get a notification when a phone stops protecting.
 - **Works offline.** The app opens without internet and shows the last saved alert list and family, without message text.
 - **Children.** Add a child's profile, share the invite code, and send a check-in. Before you remove a child from the family, a confirmation explains what happens on their phone: protection stops at once, their app explains why, their account and existing alerts stay, and they can rejoin with the invite code.
-- **Account.** Download my data (saved to Downloads or shared), sign out on every phone, and delete the account. Sign-in and sign-up problems (wrong password, email already used, too many tries) are explained in plain words.
-- **About & privacy.** What is collected, what is kept and for how long, and how to export or delete it. It also shows the app version, the server version and whether the detection model is ready. "Copy diagnostics" puts a short report on the clipboard for bug reports: versions, Android level and, on a child's phone, the protection flags and times. It never includes messages, names, emails, passwords or keys.
+- **Account.** Download my data (saved to Downloads on Android 10 and newer, or shared), sign out on every phone, and delete the account. Sign-in and sign-up problems (wrong password, email already used, too many tries) are explained in plain words.
+- **About & privacy.** What is collected, what is kept and for how long, and how to export or delete it. It also shows the app version, the server version and whether the detection model is ready. "Copy diagnostics" puts a short report on the clipboard for bug reports: versions, Android level and, on a child's phone, the protection flags and times. "Send to support" shares the same text through Android's share sheet, so you choose who gets it. It never includes messages, names, emails, passwords or keys.
 
 ### Child
 - **A calm status screen.** It shows that protection is on, what needs fixing (notification access, battery optimisation), and when the phone last checked in. It never shows a count of "bad" messages.
