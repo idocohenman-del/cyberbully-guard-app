@@ -18,7 +18,7 @@ This file describes the Flutter app in this repository. The backend (FastAPI) is
   - quick per-app on/off switches;
   - a banner while quiet hours or school hours are holding notifications.
 - **Reports.** A weekly wellbeing report, patterns by app and time of day, and "who sends them", a list of repeat senders with a trend.
-- **Check-ins.** Send a gentle "how are you?", see the answers, and view the history of the child's help requests (with "Mark as seen" and Undo).
+- **Check-ins and help requests.** Send a gentle "how are you?" and see the answers. A help-request history (Settings → Help requests) lists every time a child asked for help in the last 90 days, with their note, filters per child, and "Mark as seen" with Undo.
 - **Family settings:**
   - sensitivity per category;
   - quiet hours and school hours, with a "next change at …" line;
@@ -29,7 +29,9 @@ This file describes the Flutter app in this repository. The backend (FastAPI) is
   - co-guardians.
 - **Children's phones.** The protection state of each phone (on, needs attention, off, not checking in), a protection history, and a way to remove a lost phone. Guardians get a notification when a phone stops protecting.
 - **Works offline.** The app opens without internet and shows the last saved alert list and family, without message text.
-- **Account.** Download my data (saved to Downloads or shared), sign out on every phone, and delete the account. There is also an About & privacy screen.
+- **Children.** Add a child's profile, share the invite code, and send a check-in. Before you remove a child from the family, a confirmation explains what happens on their phone: protection stops at once, their app explains why, their account and existing alerts stay, and they can rejoin with the invite code.
+- **Account.** Download my data (saved to Downloads or shared), sign out on every phone, and delete the account. Sign-in and sign-up problems (wrong password, email already used, too many tries) are explained in plain words.
+- **About & privacy.** What is collected, what is kept and for how long, and how to export or delete it. It also shows the app version, the server version and whether the detection model is ready.
 
 ### Child
 - **A calm status screen.** It shows that protection is on, what needs fixing (notification access, battery optimisation), and when the phone last checked in. It never shows a count of "bad" messages.
