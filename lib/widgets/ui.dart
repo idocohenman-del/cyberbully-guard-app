@@ -966,3 +966,79 @@ class _StatusOrbState extends State<StatusOrb> with SingleTickerProviderStateMix
     );
   }
 }
+
+/// Rounded card that groups settings rows with inset dividers.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, required this.children, this.padding});
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: Space.lg),
+      child: Card(
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(indent: 72),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings row: tinted icon badge, title, optional subtitle, chevron.
+class SettingsTile extends StatelessWidget {
+  const SettingsTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.color,
+    this.onTap,
+    this.trailing,
+    this.destructive = false,
+    this.external = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color? color;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final bool destructive;
+
+  /// Opens something outside the app (shows an "open" arrow).
+  final bool external;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tint = destructive ? c.error : (color ?? c.primary);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+      leading: IconBadge(icon, color: tint),
+      title: Text(title, style: destructive ? TextStyle(color: c.error) : null),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: trailing ??
+          (onTap == null
+              ? null
+              : Icon(
+                  external ? Icons.open_in_new : Icons.chevron_right_rounded,
+                  size: external ? 18 : 24,
+                  color: c.onSurfaceVariant,
+                )),
+      onTap: onTap == null
+          ? null
+          : () {
+              tapFeedback();
+              onTap!();
+            },
+    );
+  }
+}

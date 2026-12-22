@@ -111,143 +111,220 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guardian = Session.isGuardian;
+    final brand = context.brand;
+    final c = context.colors;
+    var i = 0; // entrance stagger order
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: Space.xxl),
         children: [
+          FadeSlideIn(
+            index: i++,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+              child: GradientHero(
+                icon: guardian ? Icons.shield_rounded : Icons.verified_user_rounded,
+                title: guardian ? 'Guardian account' : 'This phone is protected',
+                subtitle: guardian
+                    ? 'Alerts, family and privacy settings'
+                    : 'Protection settings for this phone',
+                gradient: guardian ? brand.heroGradient : brand.calmGradient,
+              ),
+            ),
+          ),
           const SectionHeader('APPEARANCE'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-            child: ValueListenableBuilder<ThemeMode>(
-              valueListenable: AppSettings.themeMode,
-              builder: (_, mode, __) => SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(
-                      value: ThemeMode.system,
-                      icon: Icon(Icons.brightness_auto_outlined),
-                      label: Text('System')),
-                  ButtonSegment(
-                      value: ThemeMode.light,
-                      icon: Icon(Icons.light_mode_outlined),
-                      label: Text('Light')),
-                  ButtonSegment(
-                      value: ThemeMode.dark,
-                      icon: Icon(Icons.dark_mode_outlined),
-                      label: Text('Dark')),
-                ],
-                selected: {mode},
-                onSelectionChanged: (s) => AppSettings.setThemeMode(s.first),
+          FadeSlideIn(
+            index: i++,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              child: ValueListenableBuilder<ThemeMode>(
+                valueListenable: AppSettings.themeMode,
+                builder: (_, mode, __) => SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  style: ButtonStyle(
+                    minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(borderRadius: Radii.field),
+                    ),
+                  ),
+                  segments: const [
+                    ButtonSegment(
+                        value: ThemeMode.system,
+                        icon: Icon(Icons.brightness_auto_outlined),
+                        label: Text('System')),
+                    ButtonSegment(
+                        value: ThemeMode.light,
+                        icon: Icon(Icons.light_mode_outlined),
+                        label: Text('Light')),
+                    ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: Icon(Icons.dark_mode_outlined),
+                        label: Text('Dark')),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) {
+                    selectFeedback();
+                    AppSettings.setThemeMode(s.first);
+                  },
+                ),
               ),
             ),
           ),
           if (guardian) ...[
             const SectionHeader('PRIVACY'),
-            ValueListenableBuilder<bool>(
-              valueListenable: AppSettings.hidePreviews,
-              builder: (_, hide, __) => SwitchListTile(
-                secondary: const Icon(Icons.visibility_off_outlined),
-                title: const Text('Hide message previews'),
-                subtitle: const Text('Show message text only when you open an alert'),
-                value: hide,
-                onChanged: AppSettings.setHidePreviews,
+            FadeSlideIn(
+              index: i++,
+              child: SettingsGroup(
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: AppSettings.hidePreviews,
+                    builder: (_, hide, __) => SwitchListTile(
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+                      secondary: IconBadge(Icons.visibility_off_outlined, color: c.primary),
+                      title: const Text('Hide message previews'),
+                      subtitle: const Text('Show message text only when you open an alert'),
+                      value: hide,
+                      onChanged: (v) {
+                        selectFeedback();
+                        AppSettings.setHidePreviews(v);
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
             if (ServerFeatures.has(ServerFeatures.familySettings) ||
                 ServerFeatures.has(ServerFeatures.guardians) ||
                 ServerFeatures.has(ServerFeatures.devices)) ...[
               const SectionHeader('FAMILY'),
-              if (ServerFeatures.has(ServerFeatures.familySettings))
-                ListTile(
-                  leading: const Icon(Icons.tune),
-                  title: const Text('Alerts & quiet times'),
-                  subtitle: const Text('Sensitivity, quiet hours, school hours, summaries, apps'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const FamilySettingsScreen())),
+              FadeSlideIn(
+                index: i++,
+                child: SettingsGroup(
+                  children: [
+                    if (ServerFeatures.has(ServerFeatures.familySettings))
+                      SettingsTile(
+                        icon: Icons.tune,
+                        color: c.primary,
+                        title: 'Alerts & quiet times',
+                        subtitle: 'Sensitivity, quiet hours, school hours, summaries, apps',
+                        onTap: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const FamilySettingsScreen())),
+                      ),
+                    if (ServerFeatures.has(ServerFeatures.guardians))
+                      SettingsTile(
+                        icon: Icons.supervisor_account_outlined,
+                        color: brand.accent,
+                        title: 'Guardians',
+                        subtitle: 'Invite a second parent or join a family',
+                        onTap: () => Navigator.push(
+                            context, MaterialPageRoute(builder: (_) => const GuardiansScreen())),
+                      ),
+                    if (ServerFeatures.has(ServerFeatures.devices))
+                      SettingsTile(
+                        icon: Icons.phone_android,
+                        color: brand.child,
+                        title: 'Children\'s phones',
+                        subtitle: 'Protection status, remove a lost phone',
+                        onTap: () => Navigator.push(
+                            context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
+                      ),
+                  ],
                 ),
-              if (ServerFeatures.has(ServerFeatures.guardians))
-                ListTile(
-                  leading: const Icon(Icons.supervisor_account_outlined),
-                  title: const Text('Guardians'),
-                  subtitle: const Text('Invite a second parent or join a family'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => const GuardiansScreen())),
-                ),
-              if (ServerFeatures.has(ServerFeatures.devices))
-                ListTile(
-                  leading: const Icon(Icons.phone_android),
-                  title: const Text('Children\'s phones'),
-                  subtitle: const Text('Protection status, remove a lost phone'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
-                ),
+              ),
             ],
           ] else ...[
             const SectionHeader('PROTECTION'),
-            ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Notification access'),
-              subtitle: const Text('Lets the app read message notifications'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: ProtectionChannel.openNotificationAccessSettings,
-            ),
-            ListTile(
-              leading: const Icon(Icons.battery_saver_outlined),
-              title: const Text('Battery & background'),
-              subtitle: const Text('Keep protection reliable with little battery use'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const BatterySetupScreen()),
+            FadeSlideIn(
+              index: i++,
+              child: SettingsGroup(
+                children: [
+                  SettingsTile(
+                    icon: Icons.notifications_active_outlined,
+                    color: brand.child,
+                    title: 'Notification access',
+                    subtitle: 'Lets the app read message notifications',
+                    external: true,
+                    onTap: ProtectionChannel.openNotificationAccessSettings,
+                  ),
+                  SettingsTile(
+                    icon: Icons.battery_saver_outlined,
+                    color: brand.accent,
+                    title: 'Battery & background',
+                    subtitle: 'Keep protection reliable with little battery use',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BatterySetupScreen()),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
           const SectionHeader('ABOUT'),
-          ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('How your data is handled'),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Privacy'),
-                content: const SingleChildScrollView(
-                  child: Text(
-                    '• Only messaging and social apps are read. Banking, email, '
-                    'login codes and other apps never leave the phone.\n\n'
-                    '• Each message is checked by the server. Safe messages are '
-                    'not stored.\n\n'
-                    '• Only messages flagged as hurtful are kept, shortened, '
-                    'for up to 30 days. Guardians can delete them at any time.\n\n'
-                    '• Message text is never shown in phone notifications or on '
-                    'the lock screen.',
+          FadeSlideIn(
+            index: i++,
+            child: SettingsGroup(
+              children: [
+                SettingsTile(
+                  icon: Icons.privacy_tip_outlined,
+                  color: c.secondary,
+                  title: 'How your data is handled',
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      icon: const Icon(Icons.privacy_tip_outlined),
+                      title: const Text('Privacy'),
+                      content: const SingleChildScrollView(
+                        child: Text(
+                          '• Only messaging and social apps are read. Banking, email, '
+                          'login codes and other apps never leave the phone.\n\n'
+                          '• Each message is checked by the server. Safe messages are '
+                          'not stored.\n\n'
+                          '• Only messages flagged as hurtful are kept, shortened, '
+                          'for up to 30 days. Guardians can delete them at any time.\n\n'
+                          '• Message text is never shown in phone notifications or on '
+                          'the lock screen.',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+                      ],
+                    ),
                   ),
                 ),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+              ],
+            ),
+          ),
+          const SectionHeader('ACCOUNT'),
+          FadeSlideIn(
+            index: i++,
+            child: SettingsGroup(
+              children: [
+                SettingsTile(
+                  icon: Icons.logout,
+                  title: 'Sign out',
+                  destructive: true,
+                  onTap: () => _signOut(context),
+                ),
+                if (ServerFeatures.has(ServerFeatures.refreshToken)) ...[
+                  SettingsTile(
+                    icon: Icons.phonelink_erase_outlined,
+                    color: c.onSurfaceVariant,
+                    title: 'Sign out on every phone',
+                    onTap: () => _signOutEverywhere(context),
+                  ),
+                  SettingsTile(
+                    icon: Icons.delete_forever_outlined,
+                    title: 'Delete account',
+                    destructive: true,
+                    onTap: () => _deleteAccount(context),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
-          const Divider(height: Space.xl),
-          ListTile(
-            leading: Icon(Icons.logout, color: context.colors.error),
-            title: Text('Sign out', style: TextStyle(color: context.colors.error)),
-            onTap: () => _signOut(context),
-          ),
-          if (ServerFeatures.has(ServerFeatures.refreshToken)) ...[
-            ListTile(
-              leading: const Icon(Icons.phonelink_erase_outlined),
-              title: const Text('Sign out on every phone'),
-              onTap: () => _signOutEverywhere(context),
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_forever_outlined, color: context.colors.error),
-              title: const Text('Delete account'),
-              onTap: () => _deleteAccount(context),
-            ),
-          ],
           const SizedBox(height: Space.xl),
         ],
       ),
