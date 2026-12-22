@@ -147,7 +147,7 @@ class ProtectionChannel {
         'token': childToken,
         'batchSupported': ServerFeatures.has(ServerFeatures.monitorBatch),
         'heartbeatSupported': ServerFeatures.has(ServerFeatures.heartbeat),
-        if (monitoredApps != null) 'monitoredApps': monitoredApps,
+        'monitoredApps': ?monitoredApps,
       });
 
   /// Child signed out: stop sending, drop anything queued.

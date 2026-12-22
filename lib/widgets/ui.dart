@@ -363,7 +363,7 @@ class StateSwitcher extends StatelessWidget {
       layoutBuilder: (current, previous) => Stack(
         fit: StackFit.passthrough,
         alignment: Alignment.topCenter,
-        children: [...previous, if (current != null) current],
+        children: [...previous, ?current],
       ),
       transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
       child: KeyedSubtree(key: ValueKey<Object>(stateKey), child: child),
