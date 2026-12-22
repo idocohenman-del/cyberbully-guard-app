@@ -591,6 +591,15 @@ extension ThemeX on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   TextTheme get text => Theme.of(this).textTheme;
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
+
+  /// [c] adjusted so text / small icons in it stay readable on this theme's
+  /// surfaces: light colours (amber, coral) are darkened in light mode and
+  /// dark ones lightened in dark mode. Mid-tone colours pass unchanged.
+  Color readable(Color c) {
+    final l = c.computeLuminance();
+    if (isDark) return l < 0.12 ? Color.lerp(c, Colors.white, 0.45)! : c;
+    return l > 0.25 ? Color.lerp(c, Colors.black, 0.38)! : c;
+  }
   SeverityColors get severity =>
       Theme.of(this).extension<SeverityColors>() ?? SeverityColors.standard;
   BrandColors get brand =>

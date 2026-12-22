@@ -129,11 +129,12 @@ class ProtectionBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: color),
+            Icon(icon, size: 16, color: context.readable(color)),
             const SizedBox(width: Space.xs + 2),
             Flexible(
               child: Text(protection.label,
-                  style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w700)),
+                  style: context.text.labelLarge
+                      ?.copyWith(color: context.readable(color), fontWeight: FontWeight.w700)),
             ),
           ],
         ),

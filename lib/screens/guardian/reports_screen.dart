@@ -239,11 +239,12 @@ class _ChildReportCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(trendIcon, size: 16, color: trendColor),
+                    Icon(trendIcon, size: 16, color: context.readable(trendColor)),
                     const SizedBox(width: Space.xs),
                     Flexible(
                       child: Text(trendText,
-                          style: context.text.labelLarge?.copyWith(color: trendColor)),
+                          style: context.text.labelLarge
+                              ?.copyWith(color: context.readable(trendColor))),
                     ),
                   ],
                 ),

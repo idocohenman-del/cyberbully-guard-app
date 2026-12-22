@@ -114,7 +114,8 @@ class SupportScreen extends StatelessWidget {
                             tooltip: 'Call ${_lines[i].name}, ${_lines[i].number}',
                             style: IconButton.styleFrom(
                               backgroundColor: brand.child,
-                              foregroundColor: Colors.white,
+                              foregroundColor:
+                                  context.isDark ? const Color(0xFF00332E) : Colors.white,
                               minimumSize: const Size(48, 48),
                             ),
                             onPressed: () {

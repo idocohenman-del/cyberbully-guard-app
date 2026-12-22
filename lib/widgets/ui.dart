@@ -406,12 +406,13 @@ class IconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? context.colors.primary;
+    final base = color ?? context.colors.primary;
+    final fg = context.readable(base);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background ?? fg.withValues(alpha: context.isDark ? 0.22 : 0.12),
+        color: background ?? base.withValues(alpha: context.isDark ? 0.22 : 0.14),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
       child: Icon(icon, size: size * 0.55, color: fg),
@@ -906,7 +907,9 @@ class _StatusOrbState extends State<StatusOrb> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final size = widget.size;
     final color = widget.color;
-    final deep = Color.lerp(color, Colors.black, 0.22)!;
+    final dark = context.isDark;
+    final top = dark ? Color.lerp(color, Colors.black, 0.35)! : color;
+    final deep = Color.lerp(color, Colors.black, dark ? 0.55 : 0.22)!;
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: SizedBox.square(
@@ -948,7 +951,7 @@ class _StatusOrbState extends State<StatusOrb> with SingleTickerProviderStateMix
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [color, deep],
+                  colors: [top, deep],
                 ),
                 boxShadow: [
                   BoxShadow(
