@@ -10,25 +10,38 @@ Future<bool> confirmRemoveChild(BuildContext context, {required String name}) as
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.person_remove_outlined),
+      icon: Icon(Icons.person_remove_outlined, color: Theme.of(context).colorScheme.error),
       title: Text('Remove $name from the family?'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final line in removeChildConsequences(name))
+            for (final (i, line) in removeChildConsequences(name).indexed)
               Padding(
-                padding: const EdgeInsets.only(bottom: Space.sm),
+                padding: const EdgeInsets.only(bottom: Space.md),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 3),
-                      child: Icon(Icons.circle, size: 6),
+                    // Numbered steps: what happens, in order.
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Theme.of(ctx).colorScheme.errorContainer,
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                              color: Theme.of(ctx).colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
                     ),
-                    const SizedBox(width: Space.sm),
-                    Expanded(child: Text(line)),
+                    const SizedBox(width: Space.md),
+                    Expanded(child: Text(line, style: Theme.of(ctx).textTheme.bodyMedium)),
                   ],
                 ),
               ),
@@ -38,7 +51,10 @@ Future<bool> confirmRemoveChild(BuildContext context, {required String name}) as
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('Remove'),
         ),
