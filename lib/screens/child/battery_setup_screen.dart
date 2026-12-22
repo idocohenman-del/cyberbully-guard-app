@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/protection_channel.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 
 /// Explains, before asking, why the app wants to be excluded from battery
 /// optimisation, then shows the system dialog. Shown once during setup and
@@ -62,21 +63,22 @@ class _BatterySetupScreenState extends State<BatterySetupScreen> with WidgetsBin
           padding: const EdgeInsets.all(Space.xl),
           children: [
             Center(
-              child: Container(
-                padding: const EdgeInsets.all(Space.xl),
-                decoration: BoxDecoration(color: brand.childContainer, shape: BoxShape.circle),
-                child: Icon(
-                  _exempt ? Icons.battery_full_rounded : Icons.battery_saver_rounded,
-                  size: 56,
-                  color: brand.child,
-                ),
+              child: StatusOrb(
+                icon: _exempt ? Icons.battery_full_rounded : Icons.battery_saver_rounded,
+                color: _exempt ? brand.child : brand.accent,
+                pulse: !_exempt,
+                size: 136,
               ),
             ),
             const SizedBox(height: Space.xl),
-            Text(
-              _exempt ? 'All set' : 'Keep protection running smoothly',
-              style: context.text.headlineSmall,
-              textAlign: TextAlign.center,
+            AnimatedSwitcher(
+              duration: Motion.of(context, Motion.medium),
+              child: Text(
+                _exempt ? 'All set' : 'Keep protection running smoothly',
+                key: ValueKey<bool>(_exempt),
+                style: context.text.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: Space.md),
             Text(
@@ -90,28 +92,40 @@ class _BatterySetupScreenState extends State<BatterySetupScreen> with WidgetsBin
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: Space.xl),
-            const _Point(
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
+                child: Column(
+                  children: const [
+            _Point(
               icon: Icons.bolt_outlined,
               title: 'Tiny battery cost',
               body: 'The app does nothing until a chat app shows a notification. '
                   'No timers, no location, no constant connection. Typically well '
                   'under 1% of battery a day.',
             ),
-            const _Point(
+            _Point(
               icon: Icons.filter_alt_outlined,
               title: 'Only chat apps',
               body: 'Banking, email, login codes and other apps are ignored on the phone itself.',
             ),
-            const _Point(
+            _Point(
               icon: Icons.lock_outline,
               title: 'Nothing on your lock screen',
               body: 'Message text is never shown in notifications.',
+            ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: Space.xl),
             if (!_checking && !_exempt) ...[
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: brand.child),
-                onPressed: _allow,
+                onPressed: () {
+                  tapFeedback();
+                  _allow();
+                },
                 child: const Text('Allow in background'),
               ),
               const SizedBox(height: Space.sm),
@@ -151,7 +165,7 @@ class _Point extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: context.brand.child),
+          IconBadge(icon, color: context.brand.child, size: 36),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
