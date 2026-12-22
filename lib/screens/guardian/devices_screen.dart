@@ -64,7 +64,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final list = _devices;
     return Scaffold(
       appBar: AppBar(title: const Text('Children\'s phones')),
-      body: _error != null
+      body: StateSwitcher(
+        stateKey: _error != null ? 'error' : (list == null ? 'loading' : 'list'),
+        child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
           : list == null
               ? const LoadingView()
@@ -79,7 +81,15 @@ class _DevicesScreenState extends State<DevicesScreen> {
                       : ListView(
                           padding: const EdgeInsets.all(Space.lg),
                           children: [
-                            for (final d in list) _DeviceCard(device: d, onRevoke: () => _revoke(d)),
+                            for (var i = 0; i < list.length; i++)
+                              FadeSlideIn(
+                                index: i,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: Space.md),
+                                  child: _DeviceCard(
+                                      device: list[i], onRevoke: () => _revoke(list[i])),
+                                ),
+                              ),
                             const SizedBox(height: Space.lg),
                             Text(
                               'Phones report only on/off health: notification access, battery '
@@ -90,6 +100,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           ],
                         ),
                 ),
+      ),
     );
   }
 }
@@ -109,13 +120,23 @@ class ProtectionBadge extends StatelessWidget {
     return Semantics(
       label: protection.label,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: Space.xs),
-          Text(protection.label, style: context.text.labelLarge?.copyWith(color: color)),
-        ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs + 1),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: context.isDark ? 0.18 : 0.10),
+          borderRadius: Radii.chip,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: Space.xs + 2),
+            Flexible(
+              child: Text(protection.label,
+                  style: context.text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -138,8 +159,8 @@ class _DeviceCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.phone_android, color: context.brand.child),
-                const SizedBox(width: Space.sm),
+                IconBadge(Icons.phone_android, color: context.brand.child),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Text('${d.childName} · ${d.name}', style: context.text.titleMedium),
                 ),
@@ -150,6 +171,7 @@ class _DeviceCard extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: Space.sm),
             ProtectionBadge(d.protection),
             for (final r in d.protection.reasons)
               Padding(

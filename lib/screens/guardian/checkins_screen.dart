@@ -60,11 +60,16 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
       floatingActionButton: widget.children.isEmpty
           ? null
           : FloatingActionButton.extended(
-              onPressed: _send,
+              onPressed: () {
+                tapFeedback();
+                _send();
+              },
               icon: const Icon(Icons.waving_hand_outlined),
               label: const Text('Check in'),
             ),
-      body: _error != null
+      body: StateSwitcher(
+        stateKey: _error != null ? 'error' : (items == null ? 'loading' : 'list'),
+        child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
           : items == null
               ? const LoadingView()
@@ -81,9 +86,13 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
                           padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 120),
                           itemCount: items.length,
                           separatorBuilder: (_, __) => const SizedBox(height: Space.sm),
-                          itemBuilder: (_, i) => _CheckInCard(item: items[i], onAck: () => _ack(items[i])),
+                          itemBuilder: (_, i) => FadeSlideIn(
+                            index: i,
+                            child: _CheckInCard(item: items[i], onAck: () => _ack(items[i])),
+                          ),
                         ),
                 ),
+      ),
     );
   }
 }
@@ -115,8 +124,8 @@ class _CheckInCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: color),
-                const SizedBox(width: Space.sm),
+                IconBadge(icon, color: color, size: 36),
+                const SizedBox(width: Space.md),
                 Expanded(child: Text(title, style: context.text.titleSmall)),
                 if (it.createdAt != null)
                   Text(relativeTime(it.createdAt!),
@@ -125,18 +134,42 @@ class _CheckInCard extends StatelessWidget {
             ),
             if (!it.fromChild && it.message != null) ...[
               const SizedBox(height: Space.sm),
-              Text('You: "${it.message}"', style: context.text.bodyMedium?.copyWith(fontStyle: FontStyle.italic)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+                decoration: BoxDecoration(
+                  color: c.primaryContainer.withValues(alpha: 0.6),
+                  borderRadius: Radii.field,
+                ),
+                child: Text('You: "${it.message}"',
+                    style: context.text.bodyMedium?.copyWith(
+                        fontStyle: FontStyle.italic, color: c.onPrimaryContainer)),
+              ),
             ],
             if (it.note != null) ...[
               const SizedBox(height: Space.sm),
-              Text('${it.childName}: "${it.note}"', style: context.text.bodyMedium),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+                decoration: BoxDecoration(
+                  color: context.brand.childContainer,
+                  borderRadius: Radii.field,
+                ),
+                child: Text('${it.childName}: "${it.note}"', style: context.text.bodyMedium),
+              ),
             ],
             if (it.needsAck || it.acknowledged) ...[
               const SizedBox(height: Space.sm),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: it.acknowledged
-                    ? Text('Seen', style: context.text.labelMedium?.copyWith(color: c.onSurfaceVariant))
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.done_all_rounded, size: 16, color: c.onSurfaceVariant),
+                          const SizedBox(width: Space.xs),
+                          Text('Seen',
+                              style: context.text.labelMedium?.copyWith(color: c.onSurfaceVariant)),
+                        ],
+                      )
                     : FilledButton.tonalIcon(
                         onPressed: onAck,
                         icon: const Icon(Icons.done),
@@ -237,8 +270,14 @@ class _SendSheetState extends State<_SendSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Send a check-in', style: context.text.titleLarge),
-            const SizedBox(height: Space.xs),
+            Row(
+              children: [
+                IconBadge(Icons.waving_hand_outlined, color: context.brand.child),
+                const SizedBox(width: Space.md),
+                Expanded(child: Text('Send a check-in', style: context.text.titleLarge)),
+              ],
+            ),
+            const SizedBox(height: Space.md),
             const Text('Your child gets a notification and answers with one tap. '
                 'The notification never shows your words; they appear inside the app.'),
             if (widget.children.length > 1) ...[
@@ -250,26 +289,44 @@ class _SendSheetState extends State<_SendSheet> {
                     ChoiceChip(
                       label: Text(e.value),
                       selected: _childId == e.key,
-                      onSelected: (_) => setState(() => _childId = e.key),
+                      onSelected: (_) {
+                        selectFeedback();
+                        setState(() => _childId = e.key);
+                      },
                     ),
                 ],
               ),
             ],
             const SizedBox(height: Space.lg),
             if (templates == null)
-              const Center(child: CircularProgressIndicator())
+              const Shimmer(
+                child: Column(
+                  children: [
+                    SkeletonBox(height: 52, radius: Radii.md),
+                    SizedBox(height: Space.sm),
+                    SkeletonBox(height: 52, radius: Radii.md),
+                    SizedBox(height: Space.sm),
+                    SkeletonBox(height: 52, radius: Radii.md),
+                  ],
+                ),
+              )
             else
               for (final t in templates)
-                RadioListTile<String>(
-                  value: t.id,
-                  groupValue: _own.text.trim().isEmpty ? _templateId : null,
-                  title: Text(t.text),
-                  contentPadding: EdgeInsets.zero,
-                  onChanged: (v) => setState(() {
-                    _templateId = v;
-                    _own.clear();
-                  }),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.sm),
+                  child: _TemplateOption(
+                    text: t.text,
+                    selected: _own.text.trim().isEmpty && _templateId == t.id,
+                    onTap: () {
+                      selectFeedback();
+                      setState(() {
+                        _templateId = t.id;
+                        _own.clear();
+                      });
+                    },
+                  ),
                 ),
+            const SizedBox(height: Space.sm),
             TextField(
               controller: _own,
               maxLength: 200,
@@ -280,16 +337,88 @@ class _SendSheetState extends State<_SendSheet> {
             ),
             if (_error != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: Space.sm),
-                child: Text(_error!, style: TextStyle(color: context.colors.error)),
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: TonalBanner(
+                  icon: Icons.error_outline,
+                  text: _error!,
+                  color: context.colors.errorContainer,
+                  onColor: context.colors.onErrorContainer,
+                ),
               ),
-            FilledButton(
-              onPressed: _sending ? null : _send,
-              child: _sending
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Send'),
+            FilledButton.icon(
+              onPressed: _sending
+                  ? null
+                  : () {
+                      tapFeedback();
+                      _send();
+                    },
+              icon: _sending
+                  ? const SizedBox.square(
+                      dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send_rounded),
+              label: const Text('Send'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One selectable check-in message, shown like a chat bubble.
+class _TemplateOption extends StatelessWidget {
+  const _TemplateOption({required this.text, required this.selected, required this.onTap});
+  final String text;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: Radii.field,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.curve,
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+            decoration: BoxDecoration(
+              color: selected ? c.primaryContainer : c.surfaceContainer,
+              borderRadius: Radii.field,
+              border: Border.all(
+                color: selected ? c.primary : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    text,
+                    style: context.text.bodyMedium?.copyWith(
+                      color: selected ? c.onPrimaryContainer : c.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                AnimatedSwitcher(
+                  duration: Motion.fast,
+                  child: Icon(
+                    selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                    key: ValueKey<bool>(selected),
+                    size: 22,
+                    color: selected ? c.primary : c.outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
