@@ -39,15 +39,15 @@ class _GuardianHomeState extends State<GuardianHome>
   /// Quick fade-through when switching tabs (IndexedStack keeps their state).
   late final AnimationController _tabFade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: const Duration(milliseconds: 300),
     value: 1,
   );
-  late final Animation<double> _tabFadeCurve =
-      CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
+  int _prevTab = 0;
 
   void _selectTab(int i) {
     if (i == _tab) return;
     selectFeedback();
+    _prevTab = _tab;
     setState(() => _tab = i);
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _tabFade.value = 1;
@@ -195,6 +195,35 @@ class _GuardianHomeState extends State<GuardianHome>
 
   static const _titles = ['Overview', 'Alerts', 'Children'];
 
+  /// Material fade-through between tabs: the old tab fades out quickly, then
+  /// the new one fades in with a slight scale-up. IndexedStack keeps every
+  /// tab's state; only which one is painted changes.
+  Widget _fadeThrough(List<Widget> tabs) => AnimatedBuilder(
+        animation: _tabFade,
+        builder: (context, _) {
+          const split = 0.35;
+          final t = _tabFade.value;
+          final outgoing = t < split && _prevTab != _tab;
+          final double opacity;
+          final double scale;
+          if (outgoing) {
+            opacity = 1 - Curves.easeIn.transform(t / split);
+            scale = 1;
+          } else {
+            final e = Curves.easeOutCubic.transform(((t - split) / (1 - split)).clamp(0.0, 1.0));
+            opacity = e;
+            scale = 0.97 + 0.03 * e;
+          }
+          return Opacity(
+            opacity: opacity,
+            child: Transform.scale(
+              scale: scale,
+              child: IndexedStack(index: outgoing ? _prevTab : _tab, children: tabs),
+            ),
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final names = {for (final c in _linked) c.id: c.name.isEmpty ? 'Child' : c.name};
@@ -216,11 +245,7 @@ class _GuardianHomeState extends State<GuardianHome>
           ),
         ],
       ),
-      body: FadeTransition(
-        opacity: _tabFadeCurve,
-        child: IndexedStack(
-        index: _tab,
-        children: [
+      body: _fadeThrough([
           HeroMode(
             enabled: _tab == 0,
             child: DashboardTab(
@@ -263,9 +288,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 : null,
             onRotateInvite: ServerFeatures.has('POST /family/invite/rotate') ? _rotateInvite : null,
           ),
-        ],
-      ),
-      ),
+      ]),
       floatingActionButton: AnimatedScale(
         scale: _tab == 2 ? 1 : 0,
         duration: const Duration(milliseconds: 200),
