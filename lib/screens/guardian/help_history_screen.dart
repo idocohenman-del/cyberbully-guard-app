@@ -55,11 +55,14 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
     final all = _all;
     return Scaffold(
       appBar: AppBar(title: const Text('Help requests')),
-      body: _error != null && all == null
-          ? ErrorView(message: _error!, onRetry: _load)
-          : all == null
-              ? const LoadingView()
-              : RefreshIndicator(onRefresh: _load, child: _list(context, all)),
+      body: StateSwitcher(
+        stateKey: _error != null && all == null ? 'error' : (all == null ? 'loading' : 'list'),
+        child: _error != null && all == null
+            ? ErrorView(message: _error!, onRetry: _load)
+            : all == null
+                ? const LoadingView()
+                : RefreshIndicator(onRefresh: _load, child: _list(context, all)),
+      ),
     );
   }
 
@@ -72,18 +75,20 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
       padding: const EdgeInsets.only(bottom: Space.xxl),
       children: [
         if (names.length > 1)
-          SizedBox(
-            height: 56,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+            child: Row(
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: Space.sm),
                   child: ChoiceChip(
                     label: Text('Everyone (${all.items.length})'),
                     selected: _childId == null,
-                    onSelected: (_) => setState(() => _childId = null),
+                    onSelected: (_) {
+                      selectFeedback();
+                      setState(() => _childId = null);
+                    },
                   ),
                 ),
                 for (final e in names.entries)
@@ -92,7 +97,10 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
                     child: ChoiceChip(
                       label: Text('${e.value} (${all.perChild[e.key] ?? 0})'),
                       selected: _childId == e.key,
-                      onSelected: (_) => setState(() => _childId = e.key),
+                      onSelected: (_) {
+                        selectFeedback();
+                        setState(() => _childId = e.key);
+                      },
                     ),
                   ),
               ],
@@ -103,6 +111,7 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
             height: 400,
             child: MessageView(
               icon: Icons.volunteer_activism_outlined,
+              badgeIcon: Icons.check_rounded,
               title: 'No help requests',
               body: 'When your child taps "I need help", it appears here and on your phone.',
             ),
@@ -111,11 +120,17 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
           if (shown.unseen > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 0),
-              child: Text('${shown.unseen} not marked as seen yet',
-                  style: context.text.titleSmall?.copyWith(color: context.severity.high)),
+              child: TonalBanner(
+                icon: Icons.notifications_active_outlined,
+                text: '${shown.unseen} not marked as seen yet',
+                color: context.severity.soft(Severity.high, alpha: context.isDark ? 0.22 : 0.12),
+                onColor: context.readable(context.severity.high),
+              ),
             ),
           for (final h in shown.items)
-            Padding(
+            FadeSlideIn(
+              index: shown.items.indexOf(h),
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 0),
               child: Card(
                 child: Padding(
@@ -125,9 +140,10 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.volunteer_activism_outlined,
-                              color: h.acknowledged ? c.onSurfaceVariant : context.severity.high),
-                          const SizedBox(width: Space.sm),
+                          IconBadge(Icons.volunteer_activism_outlined,
+                              color: h.acknowledged ? c.onSurfaceVariant : context.severity.high,
+                              size: 36),
+                          const SizedBox(width: Space.md),
                           Expanded(
                             child: Text('${h.childName} asked for help',
                                 style: context.text.titleMedium),
@@ -145,7 +161,21 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
                       ),
                       if (h.note != null && h.note!.trim().isNotEmpty) ...[
                         const SizedBox(height: Space.sm),
-                        Text('"${h.note!.trim()}"', style: context.text.bodyLarge),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: Space.md, vertical: Space.sm + 2),
+                          decoration: BoxDecoration(
+                            color: context.brand.childContainer,
+                            borderRadius: const BorderRadiusDirectional.only(
+                              topStart: Radius.circular(4),
+                              topEnd: Radius.circular(Radii.md),
+                              bottomStart: Radius.circular(Radii.md),
+                              bottomEnd: Radius.circular(Radii.md),
+                            ).resolve(Directionality.of(context)),
+                          ),
+                          child: Text('"${h.note!.trim()}"', style: context.text.bodyLarge),
+                        ),
                       ],
                       const SizedBox(height: Space.sm),
                       h.acknowledged
@@ -157,7 +187,12 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
                               ],
                             )
                           : FilledButton.tonalIcon(
-                              onPressed: _busy.contains(h.id) ? null : () => _ack(h.id),
+                              onPressed: _busy.contains(h.id)
+                                  ? null
+                                  : () {
+                                      tapFeedback();
+                                      _ack(h.id);
+                                    },
                               icon: const Icon(Icons.done),
                               label: const Text('Mark as seen'),
                             ),
@@ -165,6 +200,7 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
                   ),
                 ),
               ),
+            ),
             ),
         ],
         Padding(

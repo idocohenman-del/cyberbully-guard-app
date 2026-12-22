@@ -11,7 +11,6 @@ class AboutPrivacyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Scaffold(
       appBar: AppBar(title: const Text('About & privacy')),
       body: SafeArea(
@@ -19,16 +18,22 @@ class AboutPrivacyScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: Space.xxl),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
-              child: Text(
-                'CyberBully Guard warns a guardian when a child receives a hurtful message, and '
-                'keeps as little as possible to do that.',
-                style: context.text.bodyLarge,
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+              child: FadeSlideIn(
+                child: GradientHero(
+                  icon: Icons.privacy_tip_outlined,
+                  title: 'Private by design',
+                  subtitle:
+                      'CyberBully Guard warns a guardian when a child receives a hurtful message, '
+                      'and keeps as little as possible to do that.',
+                ),
               ),
             ),
-            for (final s in PrivacyFacts.sections) ...[
-              SectionHeader(s.title.toUpperCase()),
-              Padding(
+            for (var i = 0; i < PrivacyFacts.sections.length; i++) ...[
+              SectionHeader(PrivacyFacts.sections[i].title.toUpperCase()),
+              FadeSlideIn(
+                index: i + 1,
+                child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.lg),
                 child: Card(
                   child: Padding(
@@ -36,7 +41,7 @@ class AboutPrivacyScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final p in s.points)
+                        for (final p in PrivacyFacts.sections[i].points)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: Space.xs),
                             child: Row(
@@ -44,7 +49,8 @@ class AboutPrivacyScreen extends StatelessWidget {
                               children: [
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: Icon(Icons.check_circle_outline, size: 18, color: c.primary),
+                                  child: Icon(Icons.check_circle_outline_rounded,
+                                      size: 18, color: context.brand.child),
                                 ),
                                 const SizedBox(width: Space.sm),
                                 Expanded(child: Text(p, style: context.text.bodyMedium)),
@@ -55,6 +61,7 @@ class AboutPrivacyScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
               ),
             ],
           ],
