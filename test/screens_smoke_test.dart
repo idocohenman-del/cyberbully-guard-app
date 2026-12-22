@@ -94,13 +94,15 @@ void main() {
     testWidgets('support + tips screens build (${v.key})', (tester) async {
       await _pump(tester, SupportScreen(onAskGuardian: () {}), dark: dark, textScale: scale);
       expect(tester.takeException(), isNull);
-      await _pump(tester, const SafetyTipsScreen(), dark: dark, textScale: scale);
+      await _pump(tester, const SafetyTipsScreen(),
+          dark: dark, textScale: scale, size: const Size(360, 3000)); // tall: build every section
       expect(tester.takeException(), isNull);
       expect(find.text('WhatsApp'), findsOneWidget);
     });
 
     testWidgets('test protection shows the fake phone status (${v.key})', (tester) async {
-      await _pump(tester, const TestProtectionScreen(), dark: dark, textScale: scale);
+      await _pump(tester, const TestProtectionScreen(),
+          dark: dark, textScale: scale, size: const Size(360, 3000));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Help request waiting'), findsOneWidget);
       expect(find.textContaining('stopped the listener'), findsOneWidget);
