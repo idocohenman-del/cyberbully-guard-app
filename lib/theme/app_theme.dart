@@ -53,7 +53,9 @@ abstract final class Motion {
 
   /// [d], or zero when the user asked the OS to remove animations.
   static Duration of(BuildContext context, Duration d) =>
-      MediaQuery.maybeDisableAnimationsOf(context) == true ? Duration.zero : d;
+      // 1 ms, not zero: AnimatedSize throws "mutated in its own performLayout"
+      // with Duration.zero (seen with Android's "Remove animations" setting).
+      MediaQuery.maybeDisableAnimationsOf(context) == true ? const Duration(milliseconds: 1) : d;
 }
 
 // ── Severity ─────────────────────────────────────────────────────────────────
