@@ -34,17 +34,24 @@ class ChildrenTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading && inviteCode == null) return const LoadingView();
-    if (error != null && inviteCode == null) {
-      return ErrorView(message: error!, onRetry: onRefresh);
+    if (loading && inviteCode == null) {
+      return const StateSwitcher(stateKey: 'loading', child: LoadingView());
     }
-    return RefreshIndicator(
+    if (error != null && inviteCode == null) {
+      return StateSwitcher(
+        stateKey: 'error',
+        child: ErrorView(message: error!, onRetry: onRefresh),
+      );
+    }
+    var i = 0; // entrance stagger order
+    return StateSwitcher(stateKey: 'content', child: RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 120),
         children: [
-          if (inviteCode != null) _InviteCard(code: inviteCode!),
+          if (inviteCode != null)
+            FadeSlideIn(index: i++, child: _InviteCard(code: inviteCode!)),
           if (inviteCode != null && onRotateInvite != null)
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -70,19 +77,23 @@ class ChildrenTab extends StatelessWidget {
                 ),
               ),
             ),
-          const _HowItWorks(),
+          FadeSlideIn(index: i++, child: const _HowItWorks()),
           if (linked.isNotEmpty) ...[
             const SectionHeader('LINKED CHILDREN'),
             for (final c in linked)
-              _LinkedTile(
-                child: c,
-                onChanged: onRefresh,
-                onCheckin: onCheckin == null ? null : () => onCheckin!(c.id),
+              FadeSlideIn(
+                index: i++,
+                child: _LinkedTile(
+                  child: c,
+                  onChanged: onRefresh,
+                  onCheckin: onCheckin == null ? null : () => onCheckin!(c.id),
+                ),
               ),
           ],
           if (registered.isNotEmpty) ...[
             const SectionHeader('REGISTERED PROFILES'),
-            for (final r in registered) _RegisteredTile(rc: r, onChanged: onRefresh),
+            for (final r in registered)
+              FadeSlideIn(index: i++, child: _RegisteredTile(rc: r, onChanged: onRefresh)),
           ],
           if (linked.isEmpty && registered.isEmpty)
             const Padding(
@@ -98,7 +109,7 @@ class ChildrenTab extends StatelessWidget {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -108,45 +119,45 @@ class _InviteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Card(
-        color: c.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.sm),
+      child: GradientHero(
+        icon: Icons.vpn_key_outlined,
+        title: 'Family invite code',
+        subtitle: 'Your child enters this code in the app on their phone.',
+        footer: Container(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: Radii.field,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+          ),
+          child: Row(
             children: [
-              Text('Family invite code',
-                  style: context.text.labelLarge?.copyWith(color: c.onPrimaryContainer)),
-              const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      code,
-                      style: context.text.headlineMedium?.copyWith(
-                        letterSpacing: 6,
-                        fontWeight: FontWeight.w700,
-                        color: c.onPrimaryContainer,
-                      ),
-                    ),
+              Expanded(
+                child: SelectableText(
+                  code,
+                  maxLines: 1,
+                  style: context.text.headlineMedium?.copyWith(
+                    letterSpacing: 6,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
                   ),
-                  IconButton.filledTonal(
-                    tooltip: 'Copy invite code',
-                    icon: const Icon(Icons.copy),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                      showSnack(context, 'Invite code copied');
-                    },
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: Space.xs),
-              Text(
-                'Your child enters this code in the app on their phone.',
-                style: context.text.bodySmall?.copyWith(color: c.onPrimaryContainer),
+              IconButton(
+                tooltip: 'Copy invite code',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: context.brand.heroStart,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.copy),
+                onPressed: () {
+                  tapFeedback();
+                  Clipboard.setData(ClipboardData(text: code));
+                  showSnack(context, 'Invite code copied');
+                },
               ),
             ],
           ),
@@ -159,23 +170,54 @@ class _InviteCard extends StatelessWidget {
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 
+  static const _steps = [
+    'Add a child profile with their name and ID number.',
+    'On the child\'s phone, create a Child account with the same details.',
+    'The child enters the invite code above and turns on protection.',
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.lg),
       child: Card(
         child: ExpansionTile(
           shape: const Border(),
-          leading: const Icon(Icons.help_outline),
+          leading: IconBadge(Icons.help_outline, color: c.primary),
           title: const Text('How linking works'),
           childrenPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text('1. Add a child profile with their name and ID number.'),
-            SizedBox(height: Space.xs),
-            Text('2. On the child\'s phone, create a Child account with the same details.'),
-            SizedBox(height: Space.xs),
-            Text('3. The child enters the invite code above and turns on protection.'),
+          children: [
+            for (var i = 0; i < _steps.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.primaryContainer, shape: BoxShape.circle),
+                      child: Text(
+                        '${i + 1}',
+                        style: context.text.labelMedium?.copyWith(
+                          color: c.onPrimaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(_steps[i]),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -222,22 +264,37 @@ class _LinkedTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
       child: Card(
         child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: context.brand.childContainer,
-            child: Text(
-              child.name.isEmpty ? '?' : child.name[0].toUpperCase(),
-              style: TextStyle(color: context.brand.child, fontWeight: FontWeight.w700),
-            ),
-          ),
+          contentPadding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
+          leading: InitialAvatar(child.name, radius: 22),
           title: Text(child.name.isEmpty ? 'Child' : child.name),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(child.protection.state != 'unknown'
-                  ? child.protection.label
-                  : child.lastSeen == null
-                      ? 'Linked'
-                      : 'Phone checked in ${relativeTime(child.lastSeen!)}'),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: switch (child.protection.state) {
+                        'on' => context.severity.safe,
+                        'attention' => context.severity.low,
+                        'off' || 'silent' => context.severity.medium,
+                        _ => context.colors.outline,
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: Space.xs + 2),
+                  Flexible(
+                    child: Text(child.protection.state != 'unknown'
+                        ? child.protection.label
+                        : child.lastSeen == null
+                            ? 'Linked'
+                            : 'Phone checked in ${relativeTime(child.lastSeen!)}'),
+                  ),
+                ],
+              ),
               for (final r in child.protection.reasons.take(2))
                 if (child.protection.state != 'on')
                   Text(r, style: context.text.bodySmall),
@@ -303,13 +360,9 @@ class _RegisteredTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
       child: Card(
         child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: linked ? context.brand.childContainer : c.surfaceContainerHighest,
-            child: Icon(
-              linked ? Icons.check_circle : Icons.hourglass_top,
-              color: linked ? context.brand.child : c.onSurfaceVariant,
-              size: 20,
-            ),
+          leading: IconBadge(
+            linked ? Icons.check_circle : Icons.hourglass_top,
+            color: linked ? context.brand.child : c.onSurfaceVariant,
           ),
           title: Text(name.isEmpty ? 'Profile' : name),
           subtitle: Text(linked ? 'Joined' : 'Waiting to join · ID $idMasked'),
@@ -380,6 +433,7 @@ class _AddChildDialogState extends State<_AddChildDialog> {
   Widget build(BuildContext context) {
     String? req(String? v) => (v == null || v.trim().isEmpty) ? 'Required' : null;
     return AlertDialog(
+      icon: Icon(Icons.person_add_alt_1_rounded, color: context.brand.child),
       title: const Text('Add child profile'),
       content: SingleChildScrollView(
         child: Form(
@@ -418,7 +472,12 @@ class _AddChildDialogState extends State<_AddChildDialog> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: Space.md),
-                Text(_error!, style: TextStyle(color: context.colors.error)),
+                TonalBanner(
+                  icon: Icons.error_outline,
+                  text: _error!,
+                  color: context.colors.errorContainer,
+                  onColor: context.colors.onErrorContainer,
+                ),
               ],
             ],
           ),
