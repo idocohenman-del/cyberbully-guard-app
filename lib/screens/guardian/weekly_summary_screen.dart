@@ -117,21 +117,46 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                       child: Column(
                         children: [
                           for (final cat in s.categories)
-                            ListTile(
-                              leading: IconBadge(CategoryStyle.icon(cat.category),
-                                  color: CategoryStyle.hue(cat.category), size: 36),
-                              title: Text(categoryName(cat.category)),
-                              subtitle: _Bars(
-                                  color: CategoryStyle.hue(cat.category),
-                                  thisWeek: cat.thisWeek,
-                                  lastWeek: cat.lastWeek,
-                                  max: s.categories
-                                      .map((x) => x.thisWeek > x.lastWeek ? x.thisWeek : x.lastWeek)
-                                      .fold<int>(1, (m, v) => v > m ? v : m)),
-                              trailing: Text(
-                                '${cat.thisWeek} / ${cat.lastWeek}',
-                                style:
-                                    context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                  Space.lg, Space.md, Space.lg, Space.md),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  IconBadge(CategoryStyle.icon(cat.category),
+                                      color: CategoryStyle.hue(cat.category), size: 36),
+                                  const SizedBox(width: Space.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(categoryName(cat.category),
+                                                  style: context.text.titleSmall),
+                                            ),
+                                            const SizedBox(width: Space.sm),
+                                            Text(
+                                              '${cat.thisWeek} / ${cat.lastWeek}',
+                                              style: context.text.labelLarge
+                                                  ?.copyWith(fontWeight: FontWeight.w800),
+                                            ),
+                                          ],
+                                        ),
+                                        _Bars(
+                                          color: CategoryStyle.hue(cat.category),
+                                          thisWeek: cat.thisWeek,
+                                          lastWeek: cat.lastWeek,
+                                          max: s.categories
+                                              .map((x) =>
+                                                  x.thisWeek > x.lastWeek ? x.thisWeek : x.lastWeek)
+                                              .fold<int>(1, (m, v) => v > m ? v : m),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                         ],
@@ -152,14 +177,33 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                       child: Column(
                         children: [
                           for (final k in s.children)
-                            ListTile(
-                              leading: InitialAvatar(k.name),
-                              title: Text(k.name),
-                              subtitle: Text('${k.lastWeek} last week'
-                                  '${k.high > 0 ? ' · ${k.high} high severity' : ''}'),
-                              trailing: Text('${k.thisWeek}',
-                                  style: context.text.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.w800)),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                  Space.lg, Space.md, Space.lg, Space.md),
+                              child: Row(
+                                children: [
+                                  InitialAvatar(k.name),
+                                  const SizedBox(width: Space.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(k.name, style: context.text.titleSmall),
+                                        Text(
+                                          '${k.lastWeek} last week'
+                                          '${k.high > 0 ? ' · ${k.high} high severity' : ''}',
+                                          style: context.text.bodySmall
+                                              ?.copyWith(color: c.onSurfaceVariant),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: Space.sm),
+                                  Text('${k.thisWeek}',
+                                      style: context.text.titleLarge
+                                          ?.copyWith(fontWeight: FontWeight.w800)),
+                                ],
+                              ),
                             ),
                         ],
                       ),
@@ -302,10 +346,24 @@ class _Fact extends StatelessWidget {
   final String label;
   final String value;
 
+  // Label left, value right; when both don't fit (large text) the value
+  // moves under the label instead of squeezing it.
   @override
-  Widget build(BuildContext context) => ListTile(
-        dense: true,
-        title: Text(label),
-        trailing: Text(value, style: context.text.titleSmall),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm + 2),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.md,
+            runSpacing: Space.xxs,
+            children: [
+              Text(label, style: context.text.bodyMedium),
+              Text(value,
+                  style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
       );
 }
