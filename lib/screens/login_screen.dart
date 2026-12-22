@@ -1,10 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
 import '../services/child_protection.dart';
 import '../services/server_features.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'child_home.dart';
 import 'guardian_home.dart';
 import 'register_screen.dart';
@@ -82,123 +84,210 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Space.xl),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: Space.xl),
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(Space.lg + 2),
-                          decoration: BoxDecoration(
-                            color: context.colors.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.shield_rounded, size: 48, color: brand.guardian),
-                        ),
-                      ),
-                      const SizedBox(height: Space.lg),
-                      Text('CyberBully Guard',
-                          style: context.text.headlineSmall, textAlign: TextAlign.center),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        'Helping families keep online chats kind',
-                        style: context.text.bodyMedium
-                            ?.copyWith(color: context.colors.onSurfaceVariant),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: Space.xxl),
-                      if (widget.sessionExpired) ...[
-                        _Banner(
-                          icon: Icons.lock_clock_outlined,
-                          text: 'Your session expired. Please sign in again.',
-                          color: context.colors.secondaryContainer,
-                          onColor: context.colors.onSecondaryContainer,
-                        ),
-                        const SizedBox(height: Space.lg),
-                      ],
-                      TextFormField(
-                        controller: _emailCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (v) {
-                          final s = v?.trim() ?? '';
-                          if (s.isEmpty) return 'Enter your email';
-                          if (!s.contains('@')) return 'That doesn\'t look like an email';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: Space.lg),
-                      TextFormField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _login(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure ? 'Show password' : 'Hide password',
-                            icon: Icon(_obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: Space.md),
-                        _Banner(
-                          icon: Icons.error_outline,
-                          text: _error!,
-                          color: context.colors.errorContainer,
-                          onColor: context.colors.onErrorContainer,
-                        ),
-                      ],
-                      const SizedBox(height: Space.xl),
-                      FilledButton(
-                        onPressed: _loading ? null : _login,
-                        child: _loading
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Sign in'),
-                      ),
-                      const SizedBox(height: Space.sm),
-                      TextButton(
-                        onPressed: _loading
-                            ? null
-                            : () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                                ),
-                        child: const Text("Don't have an account? Create one"),
-                      ),
-                    ],
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Column(
+                children: [
+                  const AuthHeader(
+                    title: 'CyberBully Guard',
+                    subtitle: 'Helping families keep online chats kind',
                   ),
-                ),
+                  Transform.translate(
+                    offset: const Offset(0, -40),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                          child: FadeSlideIn(
+                            index: 1,
+                            child: _formCard(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.lock_outline_rounded,
+                            size: 14, color: context.colors.onSurfaceVariant),
+                        const SizedBox(width: Space.xs),
+                        Flexible(
+                          child: Text(
+                            'Your family\'s data stays private',
+                            textAlign: TextAlign.center,
+                            style: context.text.bodySmall
+                                ?.copyWith(color: context.colors.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _formCard(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: Radii.card,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: context.isDark ? 0.30 : 0.08),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
+        child: Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Welcome back', style: context.text.titleLarge),
+                const SizedBox(height: Space.xs),
+                Text(
+                  'Sign in to continue',
+                  style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: Space.xl),
+                if (widget.sessionExpired) ...[
+                  _Banner(
+                    icon: Icons.lock_clock_outlined,
+                    text: 'Your session expired. Please sign in again.',
+                    color: context.colors.secondaryContainer,
+                    onColor: context.colors.onSecondaryContainer,
+                  ),
+                  const SizedBox(height: Space.lg),
+                ],
+                TextFormField(
+                  controller: _emailCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: (v) {
+                    final s = v?.trim() ?? '';
+                    if (s.isEmpty) return 'Enter your email';
+                    if (!s.contains('@')) return 'That doesn\'t look like an email';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: Space.lg),
+                TextFormField(
+                  controller: _passwordCtrl,
+                  obscureText: _obscure,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onFieldSubmitted: (_) => _login(),
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      tooltip: _obscure ? 'Show password' : 'Hide password',
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 150),
+                        child: Icon(
+                          _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          key: ValueKey<bool>(_obscure),
+                        ),
+                      ),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
+                ),
+                AnimatedSize(
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.curve,
+                  child: _error == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: Space.md),
+                          child: _Banner(
+                            icon: Icons.error_outline,
+                            text: _error!,
+                            color: context.colors.errorContainer,
+                            onColor: context.colors.onErrorContainer,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: Space.xl),
+                FilledButton(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          tapFeedback();
+                          _login();
+                        },
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: _loading
+                        ? const SizedBox.square(
+                            key: ValueKey('loading'),
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        : const Row(
+                            key: ValueKey('idle'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Sign in'),
+                              SizedBox(width: Space.sm),
+                              Icon(Icons.arrow_forward_rounded, size: 20),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                      child: Text('New here?',
+                          style: context.text.labelMedium
+                              ?.copyWith(color: context.colors.onSurfaceVariant)),
+                    ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                OutlinedButton(
+                  onPressed: _loading
+                      ? null
+                      : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                          ),
+                  child: const Text("Don't have an account? Create one"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       ),
     );
   }
@@ -218,20 +307,6 @@ class _Banner extends StatelessWidget {
   final Color onColor;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.md),
-        decoration: BoxDecoration(color: color, borderRadius: Radii.card),
-        child: Row(
-          children: [
-            Icon(icon, color: onColor, size: 18),
-            const SizedBox(width: Space.sm),
-            Expanded(child: Text(text, style: TextStyle(color: onColor))),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      TonalBanner(icon: icon, text: text, color: color, onColor: onColor);
 }

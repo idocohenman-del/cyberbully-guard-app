@@ -2,31 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../models/alert.dart';
 import '../theme/app_theme.dart';
+import 'ui.dart';
+
+export 'ui.dart';
 
 // ── Loading / empty / error states ───────────────────────────────────────────
 
+/// Full-area loading state: a shimmering skeleton of the content to come
+/// (feels faster than a bare spinner). [layout] picks the skeleton shape.
 class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.message});
+  const LoadingView({super.key, this.message, this.layout = SkeletonLayout.list});
   final String? message;
+  final SkeletonLayout layout;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Semantics(
-        label: message ?? 'Loading',
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(),
-            if (message != null) ...[
-              const SizedBox(height: Space.lg),
-              Text(message!, style: context.text.bodyMedium, textAlign: TextAlign.center),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SkeletonView(layout: layout, message: message);
 }
 
 /// Centered icon + title + body + optional action. Scrollable so it works
@@ -49,30 +39,58 @@ class MessageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tint = iconColor ?? context.colors.primary;
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight),
+          constraints: BoxConstraints(minHeight: box.hasBoundedHeight ? box.maxHeight : 0),
           child: Padding(
             padding: const EdgeInsets.all(Space.xl),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 64, color: iconColor ?? context.colors.outline),
-                const SizedBox(height: Space.lg),
-                Text(title, style: context.text.titleLarge, textAlign: TextAlign.center),
-                if (body != null) ...[
-                  const SizedBox(height: Space.sm),
-                  Text(
-                    body!,
-                    style: context.text.bodyMedium
-                        ?.copyWith(color: context.colors.onSurfaceVariant),
-                    textAlign: TextAlign.center,
+            child: FadeSlideIn(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Soft double halo around the icon.
+                  Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: tint.withValues(alpha: context.isDark ? 0.10 : 0.07),
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: tint.withValues(alpha: context.isDark ? 0.18 : 0.13),
+                      ),
+                      child: Icon(icon, size: 40, color: tint),
+                    ),
                   ),
+                  const SizedBox(height: Space.xl),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Column(
+                      children: [
+                        Text(title, style: context.text.titleLarge, textAlign: TextAlign.center),
+                        if (body != null) ...[
+                          const SizedBox(height: Space.sm),
+                          Text(
+                            body!,
+                            style: context.text.bodyMedium
+                                ?.copyWith(color: context.colors.onSurfaceVariant),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (action != null) ...[const SizedBox(height: Space.xl), action!],
                 ],
-                if (action != null) ...[const SizedBox(height: Space.xl), action!],
-              ],
+              ),
             ),
           ),
         ),
@@ -147,16 +165,29 @@ class CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final b = Theme.of(context).brightness;
+    final fg = CategoryStyle.foreground(category, b);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: dense ? Space.sm : Space.md, vertical: dense ? 2 : 6),
       decoration: BoxDecoration(
-        color: context.colors.secondaryContainer,
+        color: CategoryStyle.background(category, b),
         borderRadius: Radii.chip,
       ),
-      child: Text(
-        categoryName(category),
-        style: (dense ? context.text.labelSmall : context.text.labelLarge)
-            ?.copyWith(color: context.colors.onSecondaryContainer),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CategoryStyle.icon(category), size: dense ? 12 : 16, color: fg),
+          const SizedBox(width: Space.xs),
+          Flexible(
+            child: Text(
+              categoryName(category),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (dense ? context.text.labelSmall : context.text.labelLarge)
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -167,26 +198,36 @@ class SectionHeader extends StatelessWidget {
   final String title;
   final Widget? trailing;
 
+  /// Callers pass "LAST 7 DAYS"; show it as "Last 7 days" (calmer to read).
+  static String _pretty(String t) {
+    if (t.isEmpty || t != t.toUpperCase()) return t;
+    final lower = t.toLowerCase();
+    return '${lower[0].toUpperCase()}${lower.substring(1)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: context.text.titleSmall?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                  letterSpacing: 0.4,
+      padding: const EdgeInsets.fromLTRB(Space.lg + Space.xxs, Space.xl, Space.sm, Space.sm),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  _pretty(title),
+                  style: context.text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
             ),
-          ),
-          if (trailing != null) trailing!,
-        ],
+            if (trailing != null) trailing!,
+          ],
+        ),
       ),
     );
   }

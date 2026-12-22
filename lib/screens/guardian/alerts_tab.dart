@@ -49,58 +49,88 @@ class _AlertsTabState extends State<AlertsTab> {
     return ListenableBuilder(
       listenable: ctrl,
       builder: (context, _) {
-        if (!ctrl.loadedOnce && ctrl.loading) return const LoadingView(message: 'Loading alerts');
+        if (!ctrl.loadedOnce && ctrl.loading) {
+          return const StateSwitcher(
+            stateKey: 'loading',
+            child: LoadingView(message: 'Loading alerts'),
+          );
+        }
         if (!ctrl.loadedOnce && ctrl.error != null) {
-          return ErrorView(message: ctrl.error!.message, onRetry: ctrl.refresh);
+          return StateSwitcher(
+            stateKey: 'error',
+            child: ErrorView(message: ctrl.error!.message, onRetry: ctrl.refresh),
+          );
         }
         final items = ctrl.visible;
-        return Column(
-          children: [
-            _FilterBar(
-              filter: ctrl.filter,
-              onChanged: ctrl.setFilter,
-              onMore: () => _openFilterSheet(context),
-            ),
-            if (ctrl.error != null && ctrl.loadedOnce)
-              MaterialBanner(
-                content: Text(ctrl.error!.message),
-                leading: const Icon(Icons.cloud_off_outlined),
-                actions: [TextButton(onPressed: ctrl.refresh, child: const Text('Retry'))],
+        return StateSwitcher(
+          stateKey: 'content',
+          child: Column(
+            children: [
+              _FilterBar(
+                filter: ctrl.filter,
+                onChanged: ctrl.setFilter,
+                onMore: () => _openFilterSheet(context),
               ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: ctrl.refresh,
-                child: items.isEmpty
-                    ? (ctrl.filter.isEmpty
-                        ? MessageView(
-                            icon: Icons.verified_user_outlined,
-                            iconColor: context.brand.success,
-                            title: 'No alerts',
-                            body: 'Nothing hurtful has been detected. '
-                                'Pull down to check again.',
-                          )
-                        : MessageView(
-                            icon: Icons.filter_alt_off_outlined,
-                            title: 'No alerts match these filters',
-                            action: OutlinedButton(
-                              onPressed: () => ctrl.setFilter(const AlertFilter()),
-                              child: const Text('Clear filters'),
-                            ),
-                          ))
-                    : ListView.builder(
-                        controller: _scroll,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(top: Space.xs, bottom: 96),
-                        itemCount: items.length + 1,
-                        itemBuilder: (_, i) {
-                          if (i == items.length) return _footer(context);
-                          final a = items[i];
-                          return AlertTile(alert: a, onTap: () => widget.onOpen(a));
-                        },
-                      ),
+              AnimatedSize(
+                duration: Motion.of(context, Motion.medium),
+                curve: Motion.curve,
+                child: (ctrl.error != null && ctrl.loadedOnce)
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.sm),
+                        child: TonalBanner(
+                          icon: Icons.cloud_off_outlined,
+                          text: ctrl.error!.message,
+                          color: context.colors.errorContainer,
+                          onColor: context.colors.onErrorContainer,
+                          action: TextButton(onPressed: ctrl.refresh, child: const Text('Retry')),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
               ),
-            ),
-          ],
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: ctrl.refresh,
+                  child: StateSwitcher(
+                    stateKey: items.isEmpty ? 'empty-${ctrl.filter.isEmpty}' : 'list',
+                    child: items.isEmpty
+                        ? (ctrl.filter.isEmpty
+                            ? MessageView(
+                                icon: Icons.verified_user_outlined,
+                                iconColor: context.brand.success,
+                                title: 'No alerts',
+                                body: 'Nothing hurtful has been detected. '
+                                    'Pull down to check again.',
+                              )
+                            : MessageView(
+                                icon: Icons.filter_alt_off_outlined,
+                                title: 'No alerts match these filters',
+                                action: OutlinedButton.icon(
+                                  onPressed: () => ctrl.setFilter(const AlertFilter()),
+                                  icon: const Icon(Icons.close_rounded),
+                                  label: const Text('Clear filters'),
+                                ),
+                              ))
+                        : ListView.builder(
+                            // New filter -> fresh list, so items stagger in again.
+                            key: ObjectKey(ctrl.filter),
+                            controller: _scroll,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.only(top: Space.xs, bottom: 96),
+                            itemCount: items.length + 1,
+                            itemBuilder: (_, i) {
+                              if (i == items.length) return _footer(context);
+                              final a = items[i];
+                              return FadeSlideIn(
+                                index: i,
+                                child: AlertTile(alert: a, onTap: () => widget.onOpen(a)),
+                              );
+                            },
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -110,20 +140,38 @@ class _AlertsTabState extends State<AlertsTab> {
     if (ctrl.loadingMore) {
       return const Padding(
         padding: EdgeInsets.all(Space.lg),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(
+          child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+        ),
       );
     }
     if (ctrl.hasMore) {
-      return Center(
-        child: TextButton(onPressed: ctrl.loadMore, child: const Text('Load more')),
+      return Padding(
+        padding: const EdgeInsets.all(Space.sm),
+        child: Center(
+          child: TextButton.icon(
+            onPressed: ctrl.loadMore,
+            icon: const Icon(Icons.expand_more_rounded),
+            label: const Text('Load more'),
+          ),
+        ),
       );
     }
     return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Text(
-        'Alerts are kept for 30 days.',
-        textAlign: TextAlign.center,
-        style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+      padding: const EdgeInsets.all(Space.xl),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.schedule_rounded, size: 16, color: context.colors.onSurfaceVariant),
+          const SizedBox(width: Space.xs + 2),
+          Flexible(
+            child: Text(
+              'Alerts are kept for 30 days.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -164,6 +212,7 @@ class _FilterBar extends StatelessWidget {
           selected: on,
           showCheckmark: false,
           onSelected: (v) {
+            selectFeedback();
             final next = {...filter.severities};
             v ? next.add(s) : next.remove(s);
             onChanged(filter.copyWith(severities: next));
@@ -177,32 +226,47 @@ class _FilterBar extends StatelessWidget {
         (filter.unreadOnly ? 1 : 0);
 
     return SizedBox(
-      height: 56,
+      height: 60,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: Space.sm),
             child: FilterChip(
               label: const Text('Unread'),
               selected: filter.unreadOnly,
-              onSelected: (v) => onChanged(filter.copyWith(unreadOnly: v)),
+              avatar: const Icon(Icons.mark_email_unread_outlined, size: 16),
+              onSelected: (v) {
+                selectFeedback();
+                onChanged(filter.copyWith(unreadOnly: v));
+              },
             ),
           ),
           sev(Severity.high),
           sev(Severity.medium),
           sev(Severity.low),
           ActionChip(
-            avatar: const Icon(Icons.tune, size: 18),
+            avatar: Badge(
+              isLabelVisible: extra > 0,
+              smallSize: 8,
+              child: const Icon(Icons.tune, size: 18),
+            ),
             label: Text(extra > 0 ? 'More filters ($extra)' : 'More filters'),
-            onPressed: onMore,
+            onPressed: () {
+              tapFeedback();
+              onMore();
+            },
           ),
           if (!filter.isEmpty) ...[
             const SizedBox(width: Space.sm),
             ActionChip(
+              avatar: const Icon(Icons.close_rounded, size: 18),
               label: const Text('Clear'),
-              onPressed: () => onChanged(const AlertFilter()),
+              onPressed: () {
+                selectFeedback();
+                onChanged(const AlertFilter());
+              },
             ),
           ],
         ],
@@ -271,7 +335,13 @@ class _FilterSheetState extends State<_FilterSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Filter alerts', style: context.text.titleLarge),
+              Row(
+                children: [
+                  IconBadge(Icons.tune_rounded, color: context.colors.primary),
+                  const SizedBox(width: Space.md),
+                  Expanded(child: Text('Filter alerts', style: context.text.titleLarge)),
+                ],
+              ),
               _choices<String>(
                 'Child',
                 widget.children.keys.toList(),

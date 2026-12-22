@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/server_features.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'guardian/alert_tile.dart';
 import 'guardian/alerts_controller.dart';
 import 'guardian/coach_screen.dart';
 
@@ -114,9 +115,11 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   Widget _build(BuildContext context) {
     final c = context.colors;
     final sev = a.severity;
+    final sevColor = context.severity.of(sev);
     final time = DateFormat('EEEE, MMM d · HH:mm').format(a.timestamp);
     final pct = (a.probBully * 100).clamp(0, 100).toStringAsFixed(0);
     final canReview = ServerFeatures.has(ServerFeatures.alertStatus);
+    var i = 0; // entrance stagger order
 
     return Scaffold(
       appBar: AppBar(
@@ -130,36 +133,133 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(Space.lg),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.xxxl),
         children: [
           // ── Who / where / when ─────────────────────────────────────────
           Card(
             child: Padding(
               padding: const EdgeInsets.all(Space.lg),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: context.brand.childContainer,
-                    child: Text(
-                      a.childName[0].toUpperCase(),
-                      style: TextStyle(
-                          color: context.brand.child, fontWeight: FontWeight.w700, fontSize: 18),
+                  Row(
+                    children: [
+                      Hero(
+                        tag: alertHeroTag(a),
+                        child: AlertBadge(alert: a, size: 56, muted: a.status != AlertStatus.open),
+                      ),
+                      const SizedBox(width: Space.lg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              categoryName(a.primaryCategory),
+                              style: context.text.titleLarge,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(time,
+                                style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.lg),
+                  Container(
+                    padding: const EdgeInsets.all(Space.md),
+                    decoration: BoxDecoration(
+                      color: c.surfaceContainer,
+                      borderRadius: Radii.field,
+                    ),
+                    child: Row(
+                      children: [
+                        InitialAvatar(a.childName, radius: 18),
+                        const SizedBox(width: Space.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(a.childName, style: context.text.titleSmall),
+                              Text(
+                                a.sender == null
+                                    ? a.sourceApp
+                                    : '${a.sourceApp} · from ${a.sender}',
+                                style: context.text.bodySmall
+                                    ?.copyWith(color: c.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chat_bubble_outline_rounded, size: 18, color: c.onSurfaceVariant),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: Space.lg),
+                  const SizedBox(height: Space.md),
+                  // ── What kind and how serious ──────────────────────────
+                  Wrap(
+                    spacing: Space.sm,
+                    runSpacing: Space.sm,
+                    children: [
+                      SeverityChip(sev, repeated: a.repeated),
+                      for (final cat in a.categories) CategoryChip(cat),
+                      if (a.status != AlertStatus.open)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: Icon(
+                            a.status == AlertStatus.resolved
+                                ? Icons.task_alt
+                                : Icons.thumb_down_alt_outlined,
+                            size: 16,
+                          ),
+                          label: Text(a.status.label),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          FadeSlideIn(
+            index: i++,
+            child: Container(
+              padding: const EdgeInsets.all(Space.lg),
+              decoration: BoxDecoration(
+                color: context.severity.soft(sev, alpha: context.isDark ? 0.16 : 0.10),
+                borderRadius: Radii.card,
+                border: Border.all(color: sevColor.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(sev.icon, color: sevColor, size: 22),
+                  const SizedBox(width: Space.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(a.childName, style: context.text.titleMedium),
-                        const SizedBox(height: 2),
-                        Text(
-                          a.sender == null ? a.sourceApp : '${a.sourceApp} · from ${a.sender}',
-                          style: context.text.bodyMedium,
-                        ),
-                        Text(time,
-                            style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                        Text('Why ${sev.label.toLowerCase()} severity',
+                            style: context.text.titleSmall),
+                        const SizedBox(height: Space.xs),
+                        Text(sev.explanation, style: context.text.bodyMedium),
+                        if (a.repeated) ...[
+                          const SizedBox(height: Space.sm),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.repeat_rounded, size: 16, color: c.onSurfaceVariant),
+                              const SizedBox(width: Space.xs),
+                              Expanded(
+                                child: Text(
+                                  'Raised one level because this sender has been flagged '
+                                  'several times in the last 24 hours.',
+                                  style: context.text.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -167,62 +267,92 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(height: Space.lg),
+          const SizedBox(height: Space.xl),
 
-          // ── What kind and how serious ──────────────────────────────────
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            children: [
-              SeverityChip(sev, repeated: a.repeated),
-              for (final cat in a.categories) CategoryChip(cat),
-              if (a.status != AlertStatus.open)
-                Chip(
-                  avatar: Icon(
-                    a.status == AlertStatus.resolved ? Icons.task_alt : Icons.thumb_down_alt_outlined,
-                    size: 16,
-                  ),
-                  label: Text(a.status.label),
-                ),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          Container(
-            padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
-              color: context.severity.of(sev).withAlpha(28),
-              borderRadius: Radii.card,
-              border: Border(
-                left: BorderSide(color: context.severity.of(sev), width: 4),
-              ),
-            ),
+          // ── The message ────────────────────────────────────────────────
+          FadeSlideIn(
+            index: i++,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Why ${sev.label.toLowerCase()} severity', style: context.text.labelLarge),
-                const SizedBox(height: Space.xs),
-                Text(sev.explanation, style: context.text.bodyMedium),
-                if (a.repeated) ...[
-                  const SizedBox(height: Space.xs),
-                  Text(
-                    'Raised one level because this sender has been flagged '
-                    'several times in the last 24 hours.',
-                    style: context.text.bodySmall,
+                Padding(
+                  padding: const EdgeInsets.only(left: Space.xs, bottom: Space.sm),
+                  child: Text(
+                    a.sender == null ? 'Message' : 'Message from ${a.sender}',
+                    style: context.text.titleSmall,
                   ),
-                ],
+                ),
+                // Shown as an incoming chat bubble, like in the app it came from.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 120),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.md),
+                      decoration: BoxDecoration(
+                        color: c.surfaceContainerHigh,
+                        borderRadius: const BorderRadiusDirectional.only(
+                          topStart: Radius.circular(6),
+                          topEnd: Radius.circular(Radii.lg),
+                          bottomStart: Radius.circular(Radii.lg),
+                          bottomEnd: Radius.circular(Radii.lg),
+                        ).resolve(Directionality.of(context)),
+                      ),
+                      child: SelectableText(
+                        a.messageText.isEmpty ? '(no text stored)' : a.messageText,
+                        style: context.text.bodyLarge?.copyWith(height: 1.45),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+                Row(
+                  children: [
+                    Icon(Icons.speed_rounded, size: 18, color: c.onSurfaceVariant),
+                    const SizedBox(width: Space.xs),
+                    Text('Model confidence', style: context.text.labelMedium),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: Radii.chip,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: a.probBully.clamp(0.0, 1.0)),
+                          duration: Motion.of(context, const Duration(milliseconds: 700)),
+                          curve: Motion.curve,
+                          builder: (context, v, _) => LinearProgressIndicator(
+                            value: v,
+                            minHeight: 8,
+                            backgroundColor: c.surfaceContainerHighest,
+                            color: sevColor,
+                            semanticsLabel: 'Model confidence',
+                            semanticsValue: '$pct percent',
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Text('$pct%', style: context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                const SizedBox(height: Space.xs),
+                Text(
+                  'The model can be wrong. If this isn\'t bullying, mark it so the '
+                  'detection can be improved.',
+                  style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
+                ),
               ],
             ),
           ),
           const SizedBox(height: Space.xl),
 
           if (_explain != null) ...[
-            _ExplainCard(future: _explain!),
-            const SizedBox(height: Space.xl),
+            FadeSlideIn(index: i++, child: _ExplainCard(future: _explain!)),
+            const SizedBox(height: Space.lg),
           ],
           if (a.guardianNote != null) ...[
             Card(
               child: ListTile(
-                leading: const Icon(Icons.sticky_note_2_outlined),
+                leading: IconBadge(Icons.sticky_note_2_outlined, color: context.brand.accent),
                 title: const Text('Your note'),
                 subtitle: Text(a.guardianNote!),
               ),
@@ -230,70 +360,48 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             const SizedBox(height: Space.lg),
           ],
 
-          // ── The message ────────────────────────────────────────────────
-          Text('Message', style: context.text.titleSmall),
-          const SizedBox(height: Space.sm),
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(
-              color: c.surfaceContainerHighest.withAlpha(120),
-              borderRadius: Radii.card,
-            ),
-            child: SelectableText(
-              a.messageText.isEmpty ? '(no text stored)' : a.messageText,
-              style: context.text.bodyLarge?.copyWith(height: 1.45),
-            ),
-          ),
-          const SizedBox(height: Space.sm),
-          Row(
-            children: [
-              Text('Model confidence', style: context.text.labelMedium),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: a.probBully.clamp(0.0, 1.0),
-                    minHeight: 6,
-                    backgroundColor: c.surfaceContainerHighest,
-                    color: c.primary,
-                    semanticsLabel: 'Model confidence',
-                    semanticsValue: '$pct percent',
-                  ),
-                ),
-              ),
-              const SizedBox(width: Space.md),
-              Text('$pct%', style: context.text.labelLarge),
-            ],
-          ),
-          const SizedBox(height: Space.xs),
-          Text(
-            'The model can be wrong. If this isn\'t bullying, mark it so the '
-            'detection can be improved.',
-            style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
-          ),
-          const SizedBox(height: Space.xl),
-
           // ── Actions ────────────────────────────────────────────────────
           if (canReview) ...[
-            if (a.status == AlertStatus.open) ...[
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _review(AlertStatus.resolved),
-                icon: const Icon(Icons.task_alt),
-                label: const Text('Mark resolved'),
-              ),
-              const SizedBox(height: Space.md),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _review(AlertStatus.falsePositive),
-                icon: const Icon(Icons.thumb_down_alt_outlined),
-                label: const Text('Not bullying (false alarm)'),
-              ),
-            ] else
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _setStatus(AlertStatus.open),
-                icon: const Icon(Icons.undo),
-                label: const Text('Reopen'),
-              ),
+            AnimatedSwitcher(
+              duration: Motion.of(context, Motion.medium),
+              child: a.status == AlertStatus.open
+                  ? Column(
+                      key: const ValueKey('open'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  tapFeedback();
+                                  _review(AlertStatus.resolved);
+                                },
+                          icon: const Icon(Icons.task_alt),
+                          label: const Text('Mark resolved'),
+                        ),
+                        const SizedBox(height: Space.md),
+                        OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  tapFeedback();
+                                  _review(AlertStatus.falsePositive);
+                                },
+                          icon: const Icon(Icons.thumb_down_alt_outlined),
+                          label: const Text('Not bullying (false alarm)'),
+                        ),
+                      ],
+                    )
+                  : SizedBox(
+                      key: const ValueKey('reviewed'),
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _setStatus(AlertStatus.open),
+                        icon: const Icon(Icons.undo),
+                        label: const Text('Reopen'),
+                      ),
+                    ),
+            ),
             const SizedBox(height: Space.md),
           ],
           TextButton.icon(
@@ -303,16 +411,15 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           ),
           const SizedBox(height: Space.xl),
           if (ServerFeatures.has(ServerFeatures.coach))
-            Card(
-              color: context.brand.childContainer,
-              child: ListTile(
-                leading: Icon(Icons.forum_outlined, color: context.brand.child),
-                title: const Text('How to talk with your child about this'),
-                subtitle: const Text('Ideas for their age: how to start, what to avoid, next steps'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => CoachScreen(alert: a))),
-              ),
+            GradientHero(
+              icon: Icons.forum_outlined,
+              title: 'How to talk with your child about this',
+              subtitle: 'Ideas for their age: how to start, what to avoid, next steps',
+              gradient: context.brand.calmGradient,
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              semanticLabel: 'Open conversation coach',
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => CoachScreen(alert: a))),
             )
           else
             _TalkingTips(severity: sev),
@@ -339,7 +446,7 @@ class _TalkingTips extends StatelessWidget {
     return Card(
       child: ExpansionTile(
         shape: const Border(),
-        leading: const Icon(Icons.forum_outlined),
+        leading: IconBadge(Icons.forum_outlined, color: context.brand.child),
         title: const Text('Talking with your child'),
         childrenPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +457,11 @@ class _TalkingTips extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('•  '),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3, right: Space.sm),
+                    child: Icon(Icons.check_circle_outline_rounded,
+                        size: 16, color: context.brand.child),
+                  ),
                   Expanded(child: Text(t)),
                 ],
               ),
@@ -375,10 +486,30 @@ class _ExplainCard extends StatelessWidget {
         if (snap.hasError) return const SizedBox.shrink(); // the static box above still explains
         final e = snap.data;
         if (e == null) {
-          return const Card(
-            child: ListTile(
-              leading: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-              title: Text('Explaining this alert...'),
+          return Card(
+            child: Semantics(
+              label: 'Explaining this alert...',
+              child: const Padding(
+                padding: EdgeInsets.all(Space.lg),
+                child: Shimmer(
+                  child: Row(
+                    children: [
+                      SkeletonBox(height: 40, circle: true),
+                      SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SkeletonBox(width: 140, height: 14),
+                            SizedBox(height: Space.sm),
+                            SkeletonBox(height: 12),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
         }
@@ -387,7 +518,7 @@ class _ExplainCard extends StatelessWidget {
           child: ExpansionTile(
             shape: const Border(),
             initiallyExpanded: true,
-            leading: const Icon(Icons.psychology_alt_outlined),
+            leading: IconBadge(Icons.psychology_alt_outlined, color: c.primary),
             title: const Text('Why this alert?'),
             subtitle: Text(e.headline),
             childrenPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),

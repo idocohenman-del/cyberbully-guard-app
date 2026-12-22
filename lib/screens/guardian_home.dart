@@ -23,9 +23,30 @@ class GuardianHome extends StatefulWidget {
   State<GuardianHome> createState() => _GuardianHomeState();
 }
 
-class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver {
+class _GuardianHomeState extends State<GuardianHome>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _alerts = AlertsController();
   int _tab = 0;
+
+  /// Quick fade-through when switching tabs (IndexedStack keeps their state).
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final Animation<double> _tabFadeCurve =
+      CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
+
+  void _selectTab(int i) {
+    if (i == _tab) return;
+    selectFeedback();
+    setState(() => _tab = i);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _tabFade.value = 1;
+    } else {
+      _tabFade.forward(from: 0);
+    }
+  }
 
   String? _inviteCode;
   List<ChildSummary> _linked = const [];
@@ -60,6 +81,7 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _fcmSub?.cancel();
     _openSub?.cancel();
+    _tabFade.dispose();
     _alerts.dispose();
     super.dispose();
   }
@@ -116,7 +138,7 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
 
   void _showAlerts(AlertFilter f) {
     _alerts.setFilter(f);
-    setState(() => _tab = 1);
+    _selectTab(1);
   }
 
   Future<void> _addChild() async {
@@ -149,7 +171,10 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_tab]),
+        title: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: Text(_titles[_tab], key: ValueKey<int>(_tab)),
+        ),
         actions: [
           IconButton(
             tooltip: 'Settings',
@@ -161,22 +186,30 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
           ),
         ],
       ),
-      body: IndexedStack(
+      body: FadeTransition(
+        opacity: _tabFadeCurve,
+        child: IndexedStack(
         index: _tab,
         children: [
-          DashboardTab(
+          HeroMode(
+            enabled: _tab == 0,
+            child: DashboardTab(
             controller: _alerts,
             children: _linked,
             onOpenAlert: _openAlert,
             onShowAlerts: _showAlerts,
-            onShowChildren: () => setState(() => _tab = 2),
+            onShowChildren: () => _selectTab(2),
             onOpenReports: (ServerFeatures.has(ServerFeatures.wellbeing) ||
                     ServerFeatures.has(ServerFeatures.insights))
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
           ),
-          AlertsTab(controller: _alerts, onOpen: _openAlert, children: names),
+          ),
+          HeroMode(
+            enabled: _tab == 1,
+            child: AlertsTab(controller: _alerts, onOpen: _openAlert, children: names),
+          ),
           ChildrenTab(
             inviteCode: _inviteCode,
             linked: _linked,
@@ -191,24 +224,33 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
           ),
         ],
       ),
-      floatingActionButton: _tab == 2
-          ? FloatingActionButton.extended(
-              onPressed: _addChild,
-              icon: const Icon(Icons.person_add_alt),
-              label: const Text('Add child'),
-            )
-          : null,
+      ),
+      floatingActionButton: AnimatedScale(
+        scale: _tab == 2 ? 1 : 0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: _tab == 2
+            ? FloatingActionButton.extended(
+                onPressed: () {
+                  tapFeedback();
+                  _addChild();
+                },
+                icon: const Icon(Icons.person_add_alt_1_rounded),
+                label: const Text('Add child'),
+              )
+            : const SizedBox.shrink(),
+      ),
       bottomNavigationBar: ListenableBuilder(
         listenable: _alerts,
         builder: (context, _) {
           final unread = _alerts.unreadCount;
           return NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: _selectTab,
             destinations: [
               const NavigationDestination(
                 icon: Icon(Icons.space_dashboard_outlined),
-                selectedIcon: Icon(Icons.space_dashboard),
+                selectedIcon: Icon(Icons.space_dashboard_rounded),
                 label: 'Overview',
               ),
               NavigationDestination(
@@ -220,14 +262,14 @@ class _GuardianHomeState extends State<GuardianHome> with WidgetsBindingObserver
                 selectedIcon: Badge(
                   isLabelVisible: unread > 0,
                   label: Text(unread > 99 ? '99+' : '$unread'),
-                  child: const Icon(Icons.notifications),
+                  child: const Icon(Icons.notifications_rounded),
                 ),
                 label: 'Alerts',
                 tooltip: unread > 0 ? 'Alerts, $unread unread' : 'Alerts',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.people_outline),
-                selectedIcon: Icon(Icons.people),
+                selectedIcon: Icon(Icons.people_alt_rounded),
                 label: 'Children',
               ),
             ],

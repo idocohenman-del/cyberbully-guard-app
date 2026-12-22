@@ -85,97 +85,165 @@ class DashboardTab extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         if (!controller.loadedOnce && controller.loading) {
-          return const LoadingView(message: 'Loading your dashboard');
+          return const StateSwitcher(
+            stateKey: 'loading',
+            child: LoadingView(layout: SkeletonLayout.dashboard),
+          );
         }
         if (!controller.loadedOnce && controller.error != null) {
-          return ErrorView(message: controller.error!.message, onRetry: controller.refresh);
+          return StateSwitcher(
+            stateKey: 'error',
+            child: ErrorView(message: controller.error!.message, onRetry: controller.refresh),
+          );
         }
-        final s = controller.stats;
-        final urgent = controller.all
-            .where((a) => a.status == AlertStatus.open && !a.isRead)
-            .take(3)
-            .toList();
+        return StateSwitcher(stateKey: 'content', child: _content(context));
+      },
+    );
+  }
 
-        return RefreshIndicator(
-          onRefresh: controller.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: Space.xxl),
-            children: [
-              _Hero(stats: s, onTap: () => onShowAlerts(const AlertFilter(unreadOnly: true))),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                child: _StatGrid(stats: s, onShowAlerts: onShowAlerts),
-              ),
-              const SectionHeader('LAST 7 DAYS'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                child: _DailyBars(perDay: s.perDay),
-              ),
-              if (s.byCategory.isNotEmpty) ...[
-                const SectionHeader('BY CATEGORY (7 DAYS)'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                  child: _CategoryBars(entries: s.byCategory),
-                ),
-              ],
-              if (onOpenReports != null || onOpenCheckins != null) ...[
-                const SectionHeader('UNDERSTAND & SUPPORT'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                  child: Card(
-                    child: Column(
-                      children: [
-                        if (onOpenReports != null) ...[
-                          ListTile(
-                            leading: const Icon(Icons.favorite_outline),
-                            title: const Text('Wellbeing report'),
-                            subtitle: const Text('This week compared with last, in plain words'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => onOpenReports!(0),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.insights),
-                            title: const Text('Patterns'),
-                            subtitle: const Text('Which apps and what time of day alerts come from'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => onOpenReports!(1),
-                          ),
-                        ],
-                        if (onOpenCheckins != null)
-                          ListTile(
-                            leading: const Icon(Icons.waving_hand_outlined),
-                            title: const Text('Check-ins'),
-                            subtitle: const Text('Send a gentle "how are you?" and see answers'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: onOpenCheckins,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              SectionHeader(
-                'CHILDREN',
-                trailing: TextButton(onPressed: onShowChildren, child: const Text('Manage')),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                child: _ChildrenStatus(children: children, onAdd: onShowChildren),
-              ),
-              if (urgent.isNotEmpty) ...[
-                SectionHeader(
-                  'NEEDS A LOOK',
-                  trailing: TextButton(
-                    onPressed: () => onShowAlerts(const AlertFilter(unreadOnly: true)),
-                    child: const Text('See all'),
-                  ),
-                ),
-                for (final a in urgent) AlertTile(alert: a, onTap: () => onOpenAlert(a)),
-              ],
-            ],
+  Widget _content(BuildContext context) {
+    final s = controller.stats;
+    final urgent = controller.all
+        .where((a) => a.status == AlertStatus.open && !a.isRead)
+        .take(3)
+        .toList();
+    var i = 0; // entrance stagger order
+
+    return RefreshIndicator(
+      onRefresh: controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: Space.xxxl),
+        children: [
+          FadeSlideIn(
+            index: i++,
+            child: _Hero(stats: s, onTap: () => onShowAlerts(const AlertFilter(unreadOnly: true))),
           ),
-        );
+          FadeSlideIn(
+            index: i++,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              child: _StatGrid(stats: s, onShowAlerts: onShowAlerts),
+            ),
+          ),
+          if (urgent.isNotEmpty) ...[
+            SectionHeader(
+              'NEEDS A LOOK',
+              trailing: TextButton(
+                onPressed: () => onShowAlerts(const AlertFilter(unreadOnly: true)),
+                child: const Text('See all'),
+              ),
+            ),
+            for (final a in urgent)
+              FadeSlideIn(
+                index: i++,
+                child: AlertTile(alert: a, onTap: () => onOpenAlert(a)),
+              ),
+          ],
+          const SectionHeader('LAST 7 DAYS'),
+          FadeSlideIn(
+            index: i++,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              child: _DailyBars(perDay: s.perDay),
+            ),
+          ),
+          if (s.byCategory.isNotEmpty) ...[
+            const SectionHeader('BY CATEGORY (7 DAYS)'),
+            FadeSlideIn(
+              index: i++,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: _CategoryBars(entries: s.byCategory),
+              ),
+            ),
+          ],
+          if (onOpenReports != null || onOpenCheckins != null) ...[
+            const SectionHeader('UNDERSTAND & SUPPORT'),
+            FadeSlideIn(
+              index: i++,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: Card(
+                  child: Column(
+                    children: [
+                      if (onOpenReports != null) ...[
+                        _NavRow(
+                          icon: Icons.favorite_outline,
+                          color: const Color(0xFFDB2777),
+                          title: 'Wellbeing report',
+                          subtitle: 'This week compared with last, in plain words',
+                          onTap: () => onOpenReports!(0),
+                        ),
+                        const Divider(indent: 72),
+                        _NavRow(
+                          icon: Icons.insights,
+                          color: context.colors.primary,
+                          title: 'Patterns',
+                          subtitle: 'Which apps and what time of day alerts come from',
+                          onTap: () => onOpenReports!(1),
+                        ),
+                      ],
+                      if (onOpenReports != null && onOpenCheckins != null)
+                        const Divider(indent: 72),
+                      if (onOpenCheckins != null)
+                        _NavRow(
+                          icon: Icons.waving_hand_outlined,
+                          color: context.brand.child,
+                          title: 'Check-ins',
+                          subtitle: 'Send a gentle "how are you?" and see answers',
+                          onTap: onOpenCheckins!,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          SectionHeader(
+            'CHILDREN',
+            trailing: TextButton(onPressed: onShowChildren, child: const Text('Manage')),
+          ),
+          FadeSlideIn(
+            index: i++,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              child: _ChildrenStatus(children: children, onAdd: onShowChildren),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ListTile-like row with a tinted icon badge; used in grouped cards.
+class _NavRow extends StatelessWidget {
+  const _NavRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+      leading: IconBadge(icon, color: color),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+      onTap: () {
+        tapFeedback();
+        onTap();
       },
     );
   }
@@ -189,7 +257,6 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final calm = stats.unread == 0;
-    final c = context.colors;
     final title = calm
         ? (stats.thisWeek == 0 ? 'All quiet this week' : 'You\'re all caught up')
         : '${stats.unread} alert${stats.unread == 1 ? '' : 's'} to review';
@@ -200,36 +267,31 @@ class _Hero extends StatelessWidget {
             : 'Nothing high-severity. Review when you have a moment.';
 
     return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Card(
-        color: calm ? context.brand.childContainer : c.primaryContainer,
-        child: InkWell(
-          borderRadius: Radii.card,
-          onTap: calm ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.lg),
-            child: Row(
-              children: [
-                Icon(
-                  calm ? Icons.verified_user_rounded : Icons.notifications_active_outlined,
-                  size: 40,
-                  color: calm ? context.brand.child : c.onPrimaryContainer,
-                ),
-                const SizedBox(width: Space.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: context.text.titleMedium),
-                      const SizedBox(height: Space.xs),
-                      Text(body, style: context.text.bodyMedium),
-                    ],
-                  ),
-                ),
-                if (!calm) const Icon(Icons.chevron_right),
-              ],
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.lg),
+      child: GradientHero(
+        title: title,
+        subtitle: body,
+        icon: calm ? Icons.verified_user_rounded : Icons.notifications_active_rounded,
+        gradient: calm ? context.brand.calmGradient : context.brand.heroGradient,
+        semanticLabel: calm ? null : 'Review unread alerts',
+        trailing: calm ? null : const Icon(Icons.chevron_right_rounded, color: Colors.white),
+        onTap: calm ? null : onTap,
+        footer: Wrap(
+          spacing: Space.sm,
+          runSpacing: Space.sm,
+          children: [
+            HeroPill(
+              icon: Icons.calendar_today_rounded,
+              label: '${stats.thisWeek} this week',
             ),
-          ),
+            if (stats.highThisWeek > 0)
+              HeroPill(
+                icon: Severity.high.icon,
+                label: '${stats.highThisWeek} high severity',
+              ),
+            if (calm)
+              const HeroPill(icon: Icons.shield_outlined, label: 'Watching quietly'),
+          ],
         ),
       ),
     );
@@ -254,19 +316,29 @@ class _StatGrid extends StatelessWidget {
     // Fewer alerts is good, so "down" gets the success colour.
     final good = change != null && change < 0;
 
-    return LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - Space.md) / 2;
-      return Wrap(
-        spacing: Space.md,
-        runSpacing: Space.md,
-        children: [
-          _StatTile(
-            width: w,
+    Widget row(Widget a, Widget b) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: Space.md),
+              Expanded(child: b),
+            ],
+          ),
+        );
+
+    return Column(
+      children: [
+        row(
+          StatCard(
             label: 'This week',
             value: '${stats.thisWeek}',
+            count: stats.thisWeek,
+            icon: Icons.calendar_month_outlined,
+            color: context.colors.primary,
             note: delta,
             noteColor: good ? context.brand.success : null,
-            icon: change == null
+            noteIcon: change == null
                 ? null
                 : change > 0
                     ? Icons.trending_up
@@ -274,126 +346,45 @@ class _StatGrid extends StatelessWidget {
                         ? Icons.trending_down
                         : Icons.trending_flat,
           ),
-          _StatTile(
-            width: w,
+          StatCard(
             label: 'High severity',
             value: '${stats.highThisWeek}',
+            count: stats.highThisWeek,
+            icon: Severity.high.icon,
+            color: context.severity.high,
             note: 'last 7 days',
-            leading: Icon(Severity.high.icon, size: 18, color: context.severity.high),
             onTap: () => onShowAlerts(const AlertFilter(severities: {Severity.high})),
           ),
-          _StatTile(
-            width: w,
+        ),
+        const SizedBox(height: Space.md),
+        row(
+          StatCard(
             label: 'Unread',
             value: '${stats.unread}',
+            count: stats.unread,
+            icon: Icons.mark_email_unread_outlined,
+            color: context.brand.accent,
             onTap: () => onShowAlerts(const AlertFilter(unreadOnly: true)),
           ),
-          _StatTile(
-            width: w,
+          StatCard(
             label: 'Most alerts on',
             value: stats.topApp ?? '—',
             small: true,
+            icon: Icons.apps_rounded,
+            color: context.brand.child,
             note: 'last 7 days',
             onTap: stats.topApp == null
                 ? null
                 : () => onShowAlerts(AlertFilter(app: stats.topApp)),
           ),
-        ],
-      );
-    });
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.width,
-    required this.label,
-    required this.value,
-    this.note,
-    this.noteColor,
-    this.icon,
-    this.leading,
-    this.onTap,
-    this.small = false,
-  });
-
-  final double width;
-  final String label;
-  final String value;
-  final String? note;
-  final Color? noteColor;
-  final IconData? icon;
-  final Widget? leading;
-  final VoidCallback? onTap;
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return SizedBox(
-      width: width,
-      child: Card(
-        child: InkWell(
-          borderRadius: Radii.card,
-          onTap: onTap,
-          child: Semantics(
-            label: '$label: $value${note == null ? '' : ', $note'}',
-            excludeSemantics: true,
-            button: onTap != null,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (leading != null) ...[leading!, const SizedBox(width: Space.xs)],
-                      Expanded(
-                        child: Text(label,
-                            style: context.text.labelMedium?.copyWith(color: c.onSurfaceVariant)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.sm),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: (small ? context.text.titleLarge : context.text.headlineMedium)
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  if (note != null) ...[
-                    const SizedBox(height: Space.xs),
-                    Row(
-                      children: [
-                        if (icon != null) ...[
-                          Icon(icon, size: 14, color: noteColor ?? c.onSurfaceVariant),
-                          const SizedBox(width: 2),
-                        ],
-                        Expanded(
-                          child: Text(
-                            note!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.labelSmall
-                                ?.copyWith(color: noteColor ?? c.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Seven thin bars, one hue. Exact counts on long-press (Tooltip) and for
-/// screen readers; only the busiest day is labelled directly.
+/// Seven rounded bars that grow in on first show. Exact counts on long-press
+/// (Tooltip) and for screen readers; only the busiest day is labelled.
 class _DailyBars extends StatelessWidget {
   const _DailyBars({required this.perDay});
   final List<int> perDay;
@@ -406,17 +397,27 @@ class _DailyBars extends StatelessWidget {
     final maxV = perDay.fold<int>(0, math.max);
     final peak = maxV == 0 ? -1 : perDay.indexOf(maxV);
     final today = DateTime.now();
-    const barArea = 96.0;
+    const barArea = 104.0;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.md),
+        padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.md),
         child: maxV == 0
             ? SizedBox(
                 height: barArea,
                 child: Center(
-                  child: Text('No alerts in the last 7 days',
-                      style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.wb_sunny_outlined, color: context.brand.child, size: 20),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text('No alerts in the last 7 days',
+                            style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+                      ),
+                    ],
+                  ),
                 ),
               )
             : Row(
@@ -428,7 +429,8 @@ class _DailyBars extends StatelessWidget {
                         final day = today.subtract(Duration(days: 6 - i));
                         final name = i == 6 ? 'Today' : _days[day.weekday - 1];
                         final v = perDay[i];
-                        final h = v == 0 ? 2.0 : math.max(6.0, barArea * v / maxV);
+                        final h = v == 0 ? 4.0 : math.max(8.0, barArea * v / maxV);
+                        final isPeak = i == peak;
                         return Tooltip(
                           message: '$name: $v alert${v == 1 ? '' : 's'}',
                           child: Semantics(
@@ -438,27 +440,46 @@ class _DailyBars extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 SizedBox(
-                                  height: 16,
-                                  child: i == peak
-                                      ? Text('$v', style: context.text.labelSmall)
+                                  height: 18,
+                                  child: isPeak
+                                      ? Text('$v',
+                                          style: context.text.labelSmall
+                                              ?.copyWith(color: c.primary, fontWeight: FontWeight.w800))
                                       : null,
                                 ),
-                                Container(
-                                  height: h,
-                                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                                  decoration: BoxDecoration(
-                                    color: v == 0 ? c.outlineVariant : c.primary,
-                                    borderRadius:
-                                        const BorderRadius.vertical(top: Radius.circular(4)),
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(begin: reduce ? h : 0, end: h),
+                                  duration: Duration(milliseconds: 420 + i * 40),
+                                  curve: Motion.curve,
+                                  builder: (context, value, _) => Container(
+                                    height: value,
+                                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(6),
+                                      color: v == 0 ? c.surfaceContainerHighest : null,
+                                      gradient: v == 0
+                                          ? null
+                                          : LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: isPeak
+                                                  ? [context.brand.heroEnd, c.primary]
+                                                  : [
+                                                      c.primary.withValues(alpha: 0.55),
+                                                      c.primary.withValues(alpha: 0.35),
+                                                    ],
+                                            ),
+                                    ),
                                   ),
                                 ),
-                                Container(height: 1, color: c.outlineVariant),
-                                const SizedBox(height: Space.xs),
+                                const SizedBox(height: Space.sm),
                                 Text(
                                   name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.clip,
                                   style: context.text.labelSmall?.copyWith(
-                                    color: c.onSurfaceVariant,
-                                    fontWeight: i == 6 ? FontWeight.w700 : null,
+                                    color: i == 6 ? c.onSurface : c.onSurfaceVariant,
+                                    fontWeight: i == 6 ? FontWeight.w800 : null,
                                   ),
                                 ),
                               ],
@@ -474,7 +495,7 @@ class _DailyBars extends StatelessWidget {
   }
 }
 
-/// Horizontal bars, one hue; label and count in text colours.
+/// Horizontal bars, one hue per category (name and icon always shown).
 class _CategoryBars extends StatelessWidget {
   const _CategoryBars({required this.entries});
   final List<MapEntry<String, int>> entries;
@@ -482,7 +503,9 @@ class _CategoryBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final b = Theme.of(context).brightness;
     final maxV = entries.first.value;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(Space.lg),
@@ -496,32 +519,49 @@ class _CategoryBars extends StatelessWidget {
                   excludeSemantics: true,
                   child: Row(
                     children: [
+                      Icon(CategoryStyle.icon(e.key),
+                          size: 18, color: CategoryStyle.foreground(e.key, b)),
+                      const SizedBox(width: Space.sm),
                       SizedBox(
-                        width: 120,
+                        width: 112,
                         child: Text(categoryName(e.key),
-                            style: context.text.bodyMedium, overflow: TextOverflow.ellipsis),
+                            style: context.text.bodyMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
                       ),
                       Expanded(
                         child: LayoutBuilder(
-                          builder: (_, box) => Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Container(
-                              height: 10,
-                              width: math.max(4, box.maxWidth * e.value / maxV),
-                              decoration: BoxDecoration(
-                                color: c.primary,
-                                borderRadius: const BorderRadiusDirectional.horizontal(
-                                  end: Radius.circular(4),
-                                ).resolve(Directionality.of(context)),
+                          builder: (_, box) => Stack(
+                            children: [
+                              Container(
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                                  borderRadius: Radii.chip,
+                                ),
                               ),
-                            ),
+                              TweenAnimationBuilder<double>(
+                                tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
+                                duration: const Duration(milliseconds: 600),
+                                curve: Motion.curve,
+                                builder: (context, t, _) => Container(
+                                  height: 10,
+                                  width: math.max(10, box.maxWidth * e.value / maxV) * t,
+                                  decoration: BoxDecoration(
+                                    color: CategoryStyle.hue(e.key),
+                                    borderRadius: Radii.chip,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                       SizedBox(
                         width: 36,
                         child: Text('${e.value}',
-                            textAlign: TextAlign.end, style: context.text.labelLarge),
+                            textAlign: TextAlign.end,
+                            style: context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ),
@@ -545,30 +585,31 @@ class _ChildrenStatus extends StatelessWidget {
     if (children.isEmpty) {
       return Card(
         child: ListTile(
-          leading: const Icon(Icons.person_add_alt),
+          contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+          leading: IconBadge(Icons.person_add_alt_1_rounded, color: context.brand.child),
           title: const Text('No child linked yet'),
           subtitle: const Text('Add a profile and share your invite code'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onAdd,
+          trailing: Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),
+          onTap: () {
+            tapFeedback();
+            onAdd();
+          },
         ),
       );
     }
     return Card(
       child: Column(
         children: [
-          for (final ch in children)
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(indent: 72),
             ListTile(
-              leading: CircleAvatar(
-                backgroundColor: context.brand.childContainer,
-                child: Text(
-                  ch.name.isEmpty ? '?' : ch.name[0].toUpperCase(),
-                  style: TextStyle(color: context.brand.child, fontWeight: FontWeight.w700),
-                ),
-              ),
-              title: Text(ch.name.isEmpty ? 'Child' : ch.name),
-              subtitle: Text(_statusText(ch)),
-              trailing: _statusIcon(context, ch, c),
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+              leading: InitialAvatar(children[i].name),
+              title: Text(children[i].name.isEmpty ? 'Child' : children[i].name),
+              subtitle: Text(_statusText(children[i])),
+              trailing: _statusIcon(context, children[i], c),
             ),
+          ],
         ],
       ),
     );
@@ -592,12 +633,12 @@ class _ChildrenStatus extends StatelessWidget {
         ch.protection.state == 'silent') {
       return Tooltip(
         message: 'Needs attention',
-        child: Icon(Icons.error_outline, color: context.severity.medium),
+        child: IconBadge(Icons.error_outline, color: context.severity.medium, size: 32),
       );
     }
     return Tooltip(
       message: 'Protected',
-      child: Icon(Icons.verified_user, color: context.severity.safe),
+      child: IconBadge(Icons.verified_user, color: context.severity.safe, size: 32),
     );
   }
 }
