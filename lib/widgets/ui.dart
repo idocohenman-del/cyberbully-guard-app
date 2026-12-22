@@ -586,7 +586,7 @@ class HeroPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 6),
+          const SizedBox(width: Space.xs + Space.xxs),
           Flexible(
             child: Text(
               label,
@@ -689,7 +689,7 @@ class StatCard extends StatelessWidget {
                       children: [
                         if (noteIcon != null) ...[
                           Icon(noteIcon, size: 14, color: noteColor ?? c.onSurfaceVariant),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: Space.xxs),
                         ],
                         Expanded(
                           child: Text(

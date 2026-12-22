@@ -281,7 +281,7 @@ class _ChildReportCard extends StatelessWidget {
                                         end: Alignment.bottomCenter,
                                         colors: [context.brand.heroEnd, c.primary],
                                       ),
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: Radii.bar,
                               ),
                             ),
                           ),
@@ -501,7 +501,7 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                           children: [
                             const SizedBox(height: Space.xs),
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
+                              borderRadius: Radii.bar,
                               child: LinearProgressIndicator(
                                 value: a.share / 100,
                                 minHeight: 6,
@@ -548,7 +548,7 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                               ),
                               Expanded(
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
+                                  borderRadius: Radii.bar,
                                   child: LinearProgressIndicator(
                                     value: maxBand == 0 ? 0.0 : b.alerts / maxBand,
                                     minHeight: 10,
@@ -584,7 +584,7 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                                       color: d.byHour[h] == 0
                                           ? c.outlineVariant
                                           : (h >= 22 || h < 6) ? context.severity.medium : c.primary,
-                                      borderRadius: BorderRadius.circular(2),
+                                      borderRadius: Radii.bar,
                                     ),
                                   ),
                                 ),

@@ -460,7 +460,7 @@ class _DailyBars extends StatelessWidget {
                                     height: value,
                                     margin: const EdgeInsets.symmetric(horizontal: 5),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: Radii.bar,
                                       color: v == 0 ? c.surfaceContainerHighest : null,
                                       gradient: v == 0
                                           ? null

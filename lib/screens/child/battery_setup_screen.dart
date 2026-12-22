@@ -172,7 +172,7 @@ class _Point extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: context.text.titleSmall),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xxs),
                 Text(body, style: context.text.bodyMedium),
               ],
             ),

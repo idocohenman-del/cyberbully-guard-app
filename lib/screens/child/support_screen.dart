@@ -102,7 +102,7 @@ class SupportScreen extends StatelessWidget {
                               children: [
                                 Text('${_lines[i].name} · ${_lines[i].number}',
                                     style: context.text.titleSmall),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: Space.xxs),
                                 Text(_lines[i].about,
                                     style: context.text.bodySmall
                                         ?.copyWith(color: c.onSurfaceVariant)),

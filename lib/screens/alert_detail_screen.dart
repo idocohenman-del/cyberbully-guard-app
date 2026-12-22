@@ -163,7 +163,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
                               categoryName(a.primaryCategory),
                               style: context.text.titleLarge,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: Space.xxs),
                             Text(time,
                                 style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
                           ],

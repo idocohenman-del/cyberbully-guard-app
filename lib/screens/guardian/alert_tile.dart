@@ -173,7 +173,7 @@ class AlertTile extends StatelessWidget {
                                 SeverityChip(a.severity, repeated: a.repeated, dense: true),
                               const SizedBox(width: Space.sm),
                               Icon(Icons.person_outline_rounded, size: 14, color: c.onSurfaceVariant),
-                              const SizedBox(width: 2),
+                              const SizedBox(width: Space.xxs),
                               Flexible(
                                 flex: 2,
                                 child: Text(

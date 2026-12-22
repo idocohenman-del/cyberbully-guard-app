@@ -296,7 +296,7 @@ class _EventTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name == null ? label : '$name: $label', style: context.text.titleSmall),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: Space.xxs),
                   Text(when,
                       style: context.text.bodySmall
                           ?.copyWith(color: context.colors.onSurfaceVariant)),

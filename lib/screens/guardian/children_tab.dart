@@ -316,7 +316,7 @@ class _LinkedTile extends StatelessWidget {
                       children: [
                         Text(child.name.isEmpty ? 'Child' : child.name,
                             style: context.text.titleMedium),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: Space.xxs),
                         Row(
                           children: [
                             Container(

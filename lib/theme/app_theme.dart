@@ -26,6 +26,8 @@ abstract final class Space {
 }
 
 abstract final class Radii {
+  /// Chart bars and other tiny shapes.
+  static const double xs = 4;
   static const double sm = 10;
   static const double md = 16;
   static const double lg = 20;
@@ -38,6 +40,7 @@ abstract final class Radii {
   static BorderRadius get hero => BorderRadius.circular(xl);
   static BorderRadius get chip => BorderRadius.circular(pill);
   static BorderRadius get small => BorderRadius.circular(sm);
+  static BorderRadius get bar => BorderRadius.circular(xs);
 }
 
 /// Motion tokens. Keep UI animations short and decelerating.

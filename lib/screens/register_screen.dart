@@ -450,7 +450,7 @@ class _RoleCard extends StatelessWidget {
                       ),
                       const SizedBox(height: Space.md),
                       Text(title, style: context.text.titleMedium),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: Space.xxs),
                       Text(subtitle,
                           style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
                     ],
