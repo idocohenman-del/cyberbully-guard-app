@@ -530,6 +530,18 @@ abstract final class AppTheme {
           );
         }),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: isDark ? scheme.surfaceContainerLow : scheme.surfaceContainerLowest,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: RoundedRectangleBorder(borderRadius: Radii.chip),
+        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
+        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        selectedLabelTextStyle: text.labelMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+        unselectedLabelTextStyle: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.label,
@@ -540,11 +552,14 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 640),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
         ),
       ),
       dialogTheme: DialogThemeData(
+        // Tablets / landscape: dialogs stay a readable width.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
         iconColor: scheme.primary,
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,

@@ -252,6 +252,55 @@ class _GuardianHomeState extends State<GuardianHome>
         },
       );
 
+  /// Tablets and landscape: a NavigationRail on the side instead of the
+  /// bottom bar.
+  static bool _isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 840;
+
+  Widget _withRail(BuildContext context, Widget body) {
+    final content = ReadableWidth(maxWidth: 720, child: body);
+    if (!_isWide(context)) return content;
+    return Row(
+      children: [
+        ListenableBuilder(
+          listenable: _alerts,
+          builder: (context, _) {
+            final unread = _alerts.unreadCount;
+            Widget bell(IconData icon) => Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(unread > 99 ? '99+' : '$unread'),
+                  child: Icon(icon),
+                );
+            return NavigationRail(
+              selectedIndex: _tab,
+              onDestinationSelected: _selectTab,
+              labelType: NavigationRailLabelType.all,
+              groupAlignment: -0.85,
+              destinations: [
+                const NavigationRailDestination(
+                  icon: Icon(Icons.space_dashboard_outlined),
+                  selectedIcon: Icon(Icons.space_dashboard_rounded),
+                  label: Text('Overview'),
+                ),
+                NavigationRailDestination(
+                  icon: bell(Icons.notifications_outlined),
+                  selectedIcon: bell(Icons.notifications_rounded),
+                  label: const Text('Alerts'),
+                ),
+                const NavigationRailDestination(
+                  icon: Icon(Icons.people_outline),
+                  selectedIcon: Icon(Icons.people_alt_rounded),
+                  label: Text('Children'),
+                ),
+              ],
+            );
+          },
+        ),
+        VerticalDivider(width: 1, thickness: 1, color: context.brand.hairline),
+        Expanded(child: content),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final names = {for (final c in _linked) c.id: c.name.isEmpty ? 'Child' : c.name};
@@ -277,7 +326,7 @@ class _GuardianHomeState extends State<GuardianHome>
           ),
         ],
       ),
-      body: _fadeThrough([
+      body: _withRail(context, _fadeThrough([
           HeroMode(
             enabled: _tab == 0,
             child: DashboardTab(
@@ -322,7 +371,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 : null,
             onRotateInvite: ServerFeatures.has('POST /family/invite/rotate') ? _rotateInvite : null,
           ),
-      ]),
+      ])),
       floatingActionButton: AnimatedScale(
         scale: _tab == 2 ? 1 : 0,
         duration: Motion.of(context, const Duration(milliseconds: 200)),
@@ -338,7 +387,9 @@ class _GuardianHomeState extends State<GuardianHome>
               )
             : const SizedBox.shrink(),
       ),
-      bottomNavigationBar: ListenableBuilder(
+      bottomNavigationBar: _isWide(context)
+          ? null
+          : ListenableBuilder(
         listenable: _alerts,
         builder: (context, _) {
           final unread = _alerts.unreadCount;
