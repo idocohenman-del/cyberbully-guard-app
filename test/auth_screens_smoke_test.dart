@@ -86,8 +86,10 @@ void main() {
     await tester.enterText(_field('Email'), 'dana@example.com');
     await tester.enterText(_field('Password'), 'password123');
     await tester.enterText(_field('Your ID number'), '123456789');
-    await tester.ensureVisible(find.text('Create account').last);
-    await tester.tap(find.text('Create account').last);
+    // "Create account" is also the app bar title: tap the button itself.
+    final button = find.widgetWithText(FilledButton, 'Create account');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
     await _settle(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('already exists'), findsOneWidget);
