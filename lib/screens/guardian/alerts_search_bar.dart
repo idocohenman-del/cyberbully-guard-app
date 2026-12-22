@@ -145,11 +145,11 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
           ),
           const SizedBox(width: Space.sm),
           _marking
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 40,
                   child: Padding(
-                    padding: EdgeInsets.all(Space.sm),
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    padding: const EdgeInsets.all(Space.sm),
+                    child: CircularProgressIndicator(strokeWidth: 2, value: ctrl.bulkProgress),
                   ),
                 )
               : IconButton.filledTonal(

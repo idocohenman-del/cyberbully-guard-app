@@ -412,16 +412,33 @@ class AlertsController extends ChangeNotifier {
     for (final a in targets) {
       a.isRead = true;
     }
+    // The server has no bulk "read all": one request per alert, 4 at a time,
+    // with progress for the screen.
+    _bulkTotal = targets.length;
+    _bulkDone = 0;
     _changed();
     var ok = 0;
-    for (var i = 0; i < targets.length; i += 4) {
-      final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
-      ok += results.where((r) => r).length;
+    try {
+      for (var i = 0; i < targets.length; i += 4) {
+        final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
+        ok += results.where((r) => r).length;
+        _bulkDone += results.length;
+        notifyListeners();
+      }
+    } finally {
+      _bulkTotal = 0;
+      _bulkDone = 0;
     }
     _lastBulkRead = targets.where((a) => a.isRead).toList(growable: false);
-    if (ok < targets.length) _changed();
+    _changed();
     return ok;
   }
+
+  int _bulkTotal = 0;
+  int _bulkDone = 0;
+
+  /// 0..1 while "Mark all read" is running, else null.
+  double? get bulkProgress => _bulkTotal == 0 ? null : _bulkDone / _bulkTotal;
 
   /// Undo for the last [markAllRead]: those alerts become unread again (on
   /// the server too: status "new"). Returns how many were restored.
