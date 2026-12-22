@@ -87,7 +87,10 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
         context,
         done == n
             ? 'Marked $done as read.'
-            : 'Marked $done of $n as read. Check your connection and try again.');
+            : 'Marked $done of $n as read. Check your connection and try again.',
+        action: done > 0
+            ? SnackBarAction(label: 'Undo', onPressed: () => ctrl.undoMarkAllRead())
+            : null);
   }
 
   @override
