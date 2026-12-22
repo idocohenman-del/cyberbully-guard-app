@@ -314,6 +314,9 @@ class AlertsController extends ChangeNotifier {
     _loading = true;
     _error = null;
     notifyListeners();
+    // First load of this app run: paint the dashboard from the offline copy
+    // (no message text) while the network answers.
+    if (!_loadedOnce) await _warmStart();
     try {
       // Every alert of the last 14 days (the dashboard compares two weeks),
       // newest first, in pages, up to a safety cap.
@@ -345,16 +348,41 @@ class AlertsController extends ChangeNotifier {
         ..clear()
         ..addAll(fresh);
       _hasMore = more;
+      _warmSavedAt = null;
       _loadedOnce = true;
       _offlineSavedAt = null;
       OfflineCache.saveAlerts(fresh).ignore();
     } on ApiException catch (e) {
       _error = e;
-      if (e.isNetwork && (!_loadedOnce || showingCached)) await _restoreOffline(e);
+      if (e.isNetwork && (!_loadedOnce || showingCached || _warmSavedAt != null)) {
+        await _restoreOffline(e);
+      } else if (_warmSavedAt != null) {
+        _offlineSavedAt = _warmSavedAt; // server error: still the saved copy on screen
+      }
+      _warmSavedAt = null;
     } finally {
       _loading = false;
       _changed();
     }
+  }
+
+  /// Set while the list shows the offline copy from start-up (cleared as soon
+  /// as the network answers).
+  DateTime? _warmSavedAt;
+
+  /// The dashboard is showing the start-up copy while fresh data loads.
+  bool get warmingUp => _warmSavedAt != null;
+
+  Future<void> _warmStart() async {
+    final cached = await OfflineCache.loadAlerts();
+    if (cached == null || cached.alerts.isEmpty || _loadedOnce) return;
+    _alerts
+      ..clear()
+      ..addAll(cached.alerts);
+    _hasMore = false;
+    _loadedOnce = true;
+    _warmSavedAt = cached.savedAt;
+    _changed();
   }
 
   /// No connection and nothing (fresh) on screen: show the offline copy, and
@@ -405,8 +433,10 @@ class AlertsController extends ChangeNotifier {
   /// Marks every unread alert in the current view as read (optimistic, four
   /// requests at a time). Returns how many the server accepted; the others
   /// go back to unread.
-  Future<int> markAllRead() async {
-    final targets = visible.where((a) => !a.isRead).toList();
+  /// [limit]: only the newest this many of them (the list is newest first).
+  Future<int> markAllRead({int? limit}) async {
+    var targets = visible.where((a) => !a.isRead).toList();
+    if (limit != null && limit < targets.length) targets = targets.take(limit).toList();
     _lastBulkRead = const [];
     if (targets.isEmpty) return 0;
     for (final a in targets) {

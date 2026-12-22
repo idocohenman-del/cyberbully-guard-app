@@ -74,7 +74,7 @@ class _CyberBullyGuardAppState extends State<CyberBullyGuardApp> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppSettings.themeMode,
-      builder: (_, mode, __) => MaterialApp(
+      builder: (_, mode, _) => MaterialApp(
         title: 'CyberBully Guard',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
