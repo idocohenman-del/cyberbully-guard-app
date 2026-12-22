@@ -15,7 +15,8 @@ class WeeklySummaryEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
-      child: Card(
+      child: PressScale(
+        child: Card(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
           leading: IconBadge(Icons.calendar_view_week_outlined, color: context.colors.primary),
@@ -33,6 +34,7 @@ class WeeklySummaryEntry extends StatelessWidget {
           );
           },
         ),
+      ),
       ),
     );
   }
