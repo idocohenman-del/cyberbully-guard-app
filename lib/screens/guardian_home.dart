@@ -144,25 +144,37 @@ class _GuardianHomeState extends State<GuardianHome>
     await Future.wait([_alerts.refresh(), _loadFamily()]);
   }
 
+  void _applySnapshot(FamilySnapshot snap) {
+    _inviteCode = snap.inviteCode;
+    _linked = snap.children.map(ChildSummary.fromJson).toList();
+    _registered = snap.registered;
+  }
+
   Future<void> _loadFamily() async {
     if (!mounted) return;
     setState(() {
       _familyLoading = true;
       _familyError = null;
     });
+    // First load of this app run: paint the Children tab from the saved copy
+    // while the network answers (names, invite code, protection state only).
+    if (_inviteCode == null) {
+      final warm = await FamilySnapshot.cached();
+      if (warm != null && mounted && _inviteCode == null) {
+        FamilySnapshot.updating.value = true;
+        setState(() => _applySnapshot(warm));
+      }
+    }
     try {
       // Online: create-if-needed + members + registered children (and saves an
       // offline copy). Offline: that copy, so the app still opens.
       final snap = await FamilySnapshot.load();
       if (!mounted) return;
-      setState(() {
-        _inviteCode = snap.inviteCode;
-        _linked = snap.children.map(ChildSummary.fromJson).toList();
-        _registered = snap.registered;
-      });
+      setState(() => _applySnapshot(snap));
     } on ApiException catch (e) {
       if (mounted) setState(() => _familyError = e.message);
     } finally {
+      FamilySnapshot.updating.value = false;
       if (mounted) setState(() => _familyLoading = false);
     }
   }
