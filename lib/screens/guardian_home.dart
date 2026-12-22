@@ -259,6 +259,8 @@ class _GuardianHomeState extends State<GuardianHome>
             child: DashboardTab(
             controller: _alerts,
             children: _linked,
+            onAddChild: _addChild,
+            familyReady: _inviteCode != null || !_familyLoading, // loaded once
             onOpenAlert: _openAlert,
             onShowAlerts: _showAlerts,
             onShowChildren: () => _selectTab(2),

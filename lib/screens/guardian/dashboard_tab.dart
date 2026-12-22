@@ -68,10 +68,19 @@ class DashboardTab extends StatelessWidget {
     this.onOpenReports,
     this.onOpenCheckins,
     this.header,
+    this.onAddChild,
+    this.familyReady = true,
   });
 
   /// Extra cards shown first (onboarding, quiet hours, summary).
   final Widget? header;
+
+  /// Opens "Add child" (first-run hero). null = send to the Children tab.
+  final VoidCallback? onAddChild;
+
+  /// false while the family is still loading, so the first-run hero doesn't
+  /// flash before the children arrive.
+  final bool familyReady;
 
   final AlertsController controller;
   final List<ChildSummary> children;
@@ -100,8 +109,88 @@ class DashboardTab extends StatelessWidget {
             child: ErrorView(message: controller.error!.message, onRetry: controller.refresh),
           );
         }
-        return StateSwitcher(stateKey: 'content', child: _content(context));
+        final firstRun = familyReady && children.isEmpty && controller.all.isEmpty;
+        return StateSwitcher(
+          stateKey: firstRun ? 'first-run' : 'content',
+          child: firstRun ? _firstRun(context) : _content(context),
+        );
       },
+    );
+  }
+
+  /// No children and no alerts yet: one big, friendly start instead of a
+  /// dashboard full of zeros.
+  Widget _firstRun(BuildContext context) {
+    final brand = context.brand;
+    return RefreshIndicator(
+      onRefresh: controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: Space.xxxl),
+        children: [
+          if (header != null) header!,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
+            child: FadeSlideIn(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: Radii.hero,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      brand.childContainer,
+                      context.colors.surfaceContainerLow,
+                    ],
+                  ),
+                  border: Border.all(color: brand.hairline),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.xl, Space.xxl, Space.xl, Space.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: EmptyArt(
+                          icon: Icons.family_restroom,
+                          badgeIcon: Icons.person_add_alt_1_rounded,
+                          color: brand.child,
+                        ),
+                      ),
+                      const SizedBox(height: Space.xl),
+                      Text('Add your first child',
+                          textAlign: TextAlign.center, style: context.text.headlineSmall),
+                      const SizedBox(height: Space.sm),
+                      Text(
+                        'Register your child, then they join from their own phone with your '
+                        'invite code. Alerts and reports appear here after that.',
+                        textAlign: TextAlign.center,
+                        style: context.text.bodyLarge
+                            ?.copyWith(color: context.colors.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: Space.xl),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: brand.child),
+                        onPressed: () {
+                          tapFeedback();
+                          (onAddChild ?? onShowChildren)();
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Add your first child'),
+                      ),
+                      const SizedBox(height: Space.sm),
+                      TextButton(
+                        onPressed: onShowChildren,
+                        child: const Text('See how linking works'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
