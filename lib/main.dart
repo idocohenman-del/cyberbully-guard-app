@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'firebase_options.dart';
+import 'l10n/tr.dart';
 import 'screens/child_home.dart';
 import 'screens/guardian_home.dart';
 import 'screens/login_screen.dart';
@@ -81,6 +83,13 @@ class _CyberBullyGuardAppState extends State<CyberBullyGuardApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: mode,
+        // English by default; Hebrew (right-to-left) when the phone is in Hebrew.
+        supportedLocales: supportedAppLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: !Session.isSignedIn
             ? const LoginScreen()
             : Session.isGuardian
