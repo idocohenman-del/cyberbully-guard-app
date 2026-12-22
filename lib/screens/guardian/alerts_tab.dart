@@ -4,6 +4,7 @@ import '../../models/alert.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import 'alert_tile.dart';
+import 'alerts_search_bar.dart';
 import 'alerts_controller.dart';
 
 /// Filterable, paginated alert list with pull-to-refresh.
@@ -56,6 +57,7 @@ class _AlertsTabState extends State<AlertsTab> {
         final items = ctrl.visible;
         return Column(
           children: [
+            AlertsSearchBar(controller: ctrl),
             _FilterBar(
               filter: ctrl.filter,
               onChanged: ctrl.setFilter,
@@ -138,6 +140,7 @@ class _AlertsTabState extends State<AlertsTab> {
         apps: ctrl.apps,
         senders: ctrl.senders.take(12).toList(),
         children: widget.children,
+        categories: ctrl.categories,
       ),
     );
     if (result != null) ctrl.setFilter(result);
@@ -174,7 +177,8 @@ class _FilterBar extends StatelessWidget {
 
     final extra = filter.activeCount -
         (filter.severities.isEmpty ? 0 : 1) -
-        (filter.unreadOnly ? 1 : 0);
+        (filter.unreadOnly ? 1 : 0) -
+        (filter.query.trim().isEmpty ? 0 : 1);
 
     return SizedBox(
       height: 56,
@@ -217,12 +221,14 @@ class _FilterSheet extends StatefulWidget {
     required this.apps,
     required this.senders,
     required this.children,
+    this.categories = const [],
   });
 
   final AlertFilter initial;
   final List<String> apps;
   final List<String> senders;
   final Map<String, String> children;
+  final List<String> categories;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -279,6 +285,29 @@ class _FilterSheetState extends State<_FilterSheet> {
                 (id) => widget.children[id] ?? 'Child',
                 (v) => setState(() => f = f.copyWith(childId: v)),
               ),
+              if (widget.categories.isNotEmpty) ...[
+                const SizedBox(height: Space.lg),
+                Text('Category', style: context.text.titleSmall),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    for (final cat in widget.categories)
+                      FilterChip(
+                        label: Text(categoryName(cat)),
+                        selected: f.categories.contains(cat),
+                        onSelected: (on) => setState(() {
+                          final next = {...f.categories};
+                          on ? next.add(cat) : next.remove(cat);
+                          f = f.copyWith(categories: next);
+                        }),
+                      ),
+                  ],
+                ),
+              ],
+              _choices<AlertStatus>('Review status', AlertStatus.values, f.status, (s) => s.label,
+                  (v) => setState(() => f = f.copyWith(status: v))),
               _choices<String>('App', widget.apps, f.app, (s) => s,
                   (v) => setState(() => f = f.copyWith(app: v))),
               _choices<String>('Sender', widget.senders, f.sender, (s) => s,
@@ -302,7 +331,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context, const AlertFilter()),
+                      onPressed: () =>
+                          Navigator.pop(context, AlertFilter(query: widget.initial.query)),
                       child: const Text('Reset'),
                     ),
                   ),

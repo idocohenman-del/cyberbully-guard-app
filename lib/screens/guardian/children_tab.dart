@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/api_service.dart';
+import '../../services/guardian_onboarding.dart';
+import '../../services/native_actions.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import 'dashboard_tab.dart' show ChildSummary;
@@ -140,6 +142,13 @@ class _InviteCard extends StatelessWidget {
                       Clipboard.setData(ClipboardData(text: code));
                       showSnack(context, 'Invite code copied');
                     },
+                  ),
+                  const SizedBox(width: Space.xs),
+                  IconButton.filledTonal(
+                    tooltip: 'Share invite code',
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: () => NativeActions.shareText(inviteShareText(code),
+                        subject: 'CyberBully Guard invite code'),
                   ),
                 ],
               ),
