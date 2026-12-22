@@ -43,6 +43,10 @@ class ChildProtection {
       return LinkState.linked;
     } on ApiException {
       return LinkState.unknown;
+    } catch (_) {
+      // Anything unexpected (odd answer, platform error): treat as "couldn't
+      // ask" so the screen offers a retry instead of failing silently.
+      return LinkState.unknown;
     }
   }
 
@@ -104,6 +108,8 @@ class ChildProtection {
     _running = run;
     try {
       await run;
+    } on ApiException {
+      // Handled inside; anything left is retried on the next sync.
     } finally {
       if (identical(_running, run)) _running = null;
     }

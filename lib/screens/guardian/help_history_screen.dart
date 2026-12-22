@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -22,6 +24,22 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
   String? _childId;
   final _busy = <String>{};
 
+  /// "Mark as seen" waits a few seconds before telling the server, so Undo
+  /// works (the server has no "unsee"). Leaving the screen sends them at once.
+  static const _undoWindow = Duration(seconds: 4);
+  final _pendingAcks = <String, Timer>{};
+
+  @override
+  void dispose() {
+    for (final e in _pendingAcks.entries) {
+      e.value.cancel();
+      // Not _sendAck: no setState while the screen is being disposed.
+      unawaited(ApiService.ackCheckin(e.key).catchError((Object _) {}));
+    }
+    _pendingAcks.clear();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,13 +56,35 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
     }
   }
 
-  Future<void> _ack(String id) async {
-    setState(() => _busy.add(id));
+  void _ack(String id) {
+    setState(() => _all = _all?.acknowledged(id));
+    _pendingAcks[id]?.cancel();
+    _pendingAcks[id] = Timer(_undoWindow, () {
+      _pendingAcks.remove(id);
+      unawaited(_sendAck(id));
+    });
+    showSnack(
+      context,
+      'Marked as seen.',
+      action: SnackBarAction(label: 'Undo', onPressed: () => _undo(id)),
+    );
+  }
+
+  void _undo(String id) {
+    final t = _pendingAcks.remove(id);
+    if (t == null) return; // already sent
+    t.cancel();
+    if (mounted) setState(() => _all = _all?.unacknowledged(id));
+  }
+
+  Future<void> _sendAck(String id) async {
+    if (mounted) setState(() => _busy.add(id));
     try {
       await ApiService.ackCheckin(id);
-      if (mounted) setState(() => _all = _all?.acknowledged(id));
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message);
+      if (!mounted) return;
+      setState(() => _all = _all?.unacknowledged(id)); // the child's app still says "not seen"
+      showSnack(context, e.message);
     } finally {
       if (mounted) setState(() => _busy.remove(id));
     }

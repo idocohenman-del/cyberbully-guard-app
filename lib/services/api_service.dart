@@ -10,6 +10,7 @@ import '../models/family.dart';
 import '../models/summary.dart';
 import '../models/test_alert.dart';
 import 'child_protection.dart';
+import 'friendly_errors.dart';
 import 'network_errors.dart';
 import 'protection_channel.dart';
 import 'retry_policy.dart';
@@ -167,6 +168,9 @@ class ApiService {
         throw _networkError(e.toString());
       } on HandshakeException catch (e) {
         throw _networkError('handshake: $e');
+      } on IOException catch (e) {
+        // HttpException and other I/O failures: a network problem, not a crash.
+        throw _networkError(e.toString());
       } on http.ClientException catch (e) {
         if (_retry.shouldRetryNetwork(method, attempt)) {
           await Future<void>.delayed(_retry.delay(attempt));
@@ -282,14 +286,16 @@ class ApiService {
     required String lastName,
     required String idNumber,
   }) async {
-    final data = _asMap(await _send('POST', '/auth/register', auth: false, body: {
-      'email': email,
-      'password': password,
-      'role': role,
-      'first_name': firstName,
-      'last_name': lastName,
-      'id_number': idNumber,
-    }));
+    final data = _asMap(await _friendly(
+        AuthStep.register,
+        _send('POST', '/auth/register', auth: false, body: {
+          'email': email,
+          'password': password,
+          'role': role,
+          'first_name': firstName,
+          'last_name': lastName,
+          'id_number': idNumber,
+        })));
     await _storeLogin(data);
     return data;
   }
@@ -298,13 +304,27 @@ class ApiService {
     required String email,
     required String password,
   }) async {
-    final data = _asMap(await _send('POST', '/auth/login', auth: false, body: {
-      'email': email,
-      'password': password,
-      'device': 'Android phone', // shown in the account's session list
-    }));
+    final data = _asMap(await _friendly(
+        AuthStep.login,
+        _send('POST', '/auth/login', auth: false, body: {
+          'email': email,
+          'password': password,
+          'device': 'Android phone', // shown in the account's session list
+        })));
     await _storeLogin(data);
     return data;
+  }
+
+  /// Same error, plainer words (see friendly_errors.dart).
+  static Future<dynamic> _friendly(AuthStep step, Future<dynamic> call) async {
+    try {
+      return await call;
+    } on ApiException catch (e) {
+      if (e.isNetwork) rethrow;
+      final nicer = friendlyAuthError(step, e.statusCode, e.message);
+      if (nicer == null) rethrow;
+      throw ApiException(nicer, statusCode: e.statusCode, kind: e.kind);
+    }
   }
 
   static Future<void> _storeLogin(Map<String, dynamic> data) {

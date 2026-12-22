@@ -39,6 +39,9 @@ void main() {
     expect(after.unseen, 1);
     expect(after.items.first.note, 'scared');
     expect(HelpHistory.askedAt(after.items.first), isNotNull);
+    final undone = after.unacknowledged('new');
+    expect(undone.unseen, 2);
+    expect(undone.items.first.acknowledged, isFalse);
   });
 
   test('privacy facts state the key promises', () {
