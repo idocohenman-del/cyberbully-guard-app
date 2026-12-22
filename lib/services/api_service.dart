@@ -43,7 +43,12 @@ enum ApiErrorKind { network, auth, server, unsupported }
 class ApiService {
   ApiService._();
 
-  static final http.Client _client = http.Client();
+  static final http.Client _realClient = http.Client();
+
+  /// Tests only: answer requests with a fake (package:http/testing.dart MockClient).
+  static http.Client? debugClient;
+
+  static http.Client get _client => debugClient ?? _realClient;
   static const _timeout = Duration(seconds: 45);
 
   static Map<String, String> _headers({bool auth = true, String? token}) => {

@@ -98,7 +98,10 @@ class ChildProtection {
   ///
   /// Does nothing until the child is known to be in a family.
   static Future<void> syncNative({bool forcePair = false}) async {
-    if (Session.role != 'child') return;
+    if (Session.role != 'child') {
+      _pairDone(); // signed out (or a guardian): drop any pairing retry
+      return;
+    }
     final running = _running;
     if (running != null) {
       await running;

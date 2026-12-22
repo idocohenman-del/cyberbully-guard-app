@@ -80,10 +80,17 @@ class _GuardianHomeState extends State<GuardianHome>
     // Guardian tapped a push: open that alert (new servers send its id),
     // otherwise show the alert list.
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_openFromPush);
-    FirebaseMessaging.instance.getInitialMessage().then((m) {
-      if (m != null && mounted) _openFromPush(m);
-    });
+    // The push that launched the app: handle it once per app run. After a
+    // sign-out and sign-in this screen is built again and must not reopen it.
+    if (!_initialPushHandled) {
+      _initialPushHandled = true;
+      FirebaseMessaging.instance.getInitialMessage().then((m) {
+        if (m != null && mounted) _openFromPush(m);
+      }, onError: (Object _) {});
+    }
   }
+
+  static bool _initialPushHandled = false;
 
   Future<void> _openFromPush(RemoteMessage m) async {
     if (!mounted) return;

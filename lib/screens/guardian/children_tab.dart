@@ -7,6 +7,7 @@ import '../../services/native_actions.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
 import 'dashboard_tab.dart' show ChildSummary;
+import 'remove_child_dialog.dart';
 
 class ChildrenTab extends StatelessWidget {
   const ChildrenTab({
@@ -256,23 +257,8 @@ class _LinkedTile extends StatelessWidget {
 
   Future<void> _remove(BuildContext context) async {
     final name = child.name.isEmpty ? 'this child' : child.name;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.person_remove_outlined),
-        title: Text('Remove $name?'),
-        content: const Text(
-            'Their phone stops sending to your family. They can re-join with the invite code.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton.tonal(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
+    final ok = await confirmRemoveChild(context, name: name);
+    if (!ok || !context.mounted) return;
     try {
       await ApiService.removeChild(child.id);
       await onChanged();
