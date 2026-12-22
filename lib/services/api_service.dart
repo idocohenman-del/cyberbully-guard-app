@@ -357,7 +357,7 @@ class ApiService {
       if (rt != null)
         _send('POST', '/auth/logout', auth: false, body: {
           'refresh_token': rt,
-          if (fcmToken != null) 'fcm_token': fcmToken,
+          'fcm_token': ?fcmToken,
         }).then((_) => null, onError: (_) => null),
       if (device != null)
         _send('DELETE', '/devices/me', token: device).then((_) => null, onError: (_) => null),
@@ -397,7 +397,7 @@ class ApiService {
       'limit': '$limit',
       if (before != null) 'before': before.toUtc().toIso8601String(),
       if (since != null) 'since': since.toUtc().toIso8601String(),
-      if (childId != null) 'child_id': childId,
+      'child_id': ?childId,
       if (minSeverity != null && minSeverity > 0) 'min_severity': '$minSeverity',
     });
     final items = <Alert>[];
@@ -457,7 +457,7 @@ class ApiService {
   /// (the server never stores the child's age).
   static Future<CoachPlan> coach(String alertId, {String? ageBand}) async =>
       CoachPlan.fromJson(_asMap(await _send('GET', '/alerts/$alertId/coach',
-          query: {if (ageBand != null) 'age_band': ageBand})));
+          query: {'age_band': ?ageBand})));
 
   /// Same summary the daily push sends, for an in-app card.
   static Future<Map<String, dynamic>> digest({int hours = 24}) async =>
@@ -471,7 +471,7 @@ class ApiService {
   static Future<List<SenderStat>> senders({int days = 30, String? childId}) async =>
       ((_asList(await _send('GET', '/alerts/senders', query: {
                 'days': '$days',
-                if (childId != null) 'child_id': childId,
+                'child_id': ?childId,
               }))) ??
               const [])
           .whereType<Map<String, dynamic>>()
@@ -567,7 +567,7 @@ class ApiService {
           {String? templateId, String? message}) async =>
       _asMap(await _send('POST', '/checkins', body: {
         'child_id': childId,
-        if (templateId != null) 'template_id': templateId,
+        'template_id': ?templateId,
         if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
       }));
 
@@ -576,7 +576,7 @@ class ApiService {
   static Future<List<CheckIn>> listCheckins({String? childId, int days = 30, int? limit}) async =>
       ((_asList(await _send('GET', '/checkins', query: {
                 'days': '$days',
-                if (childId != null) 'child_id': childId,
+                'child_id': ?childId,
                 if (limit != null) 'limit': '${limit.clamp(1, 500)}',
               }))) ??
               const [])
@@ -591,13 +591,13 @@ class ApiService {
   static Future<WellbeingReport> wellbeing({int days = 7, String? childId}) async =>
       WellbeingReport.fromJson(_asMap(await _send('GET', '/reports/wellbeing', query: {
         'days': '$days',
-        if (childId != null) 'child_id': childId,
+        'child_id': ?childId,
       })));
 
   static Future<RiskInsights> insights({int days = 30, String? childId}) async =>
       RiskInsights.fromJson(_asMap(await _send('GET', '/reports/insights', query: {
         'days': '$days',
-        if (childId != null) 'child_id': childId,
+        'child_id': ?childId,
       })));
 
   // ── Child ──────────────────────────────────────────────────────────────────
@@ -716,7 +716,7 @@ class ApiService {
   /// Needs the child's normal sign-in. [replaces] = this phone's old device id.
   static Future<Map<String, dynamic>> registerDevice({String? name, String? replaces}) async =>
       _asMap(await _send('POST', '/devices/register', body: {
-        if (name != null) 'name': name,
-        if (replaces != null) 'replaces': replaces,
+        'name': ?name,
+        'replaces': ?replaces,
       }));
 }

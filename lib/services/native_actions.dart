@@ -26,7 +26,7 @@ class NativeActions {
 
   /// Android share sheet (WhatsApp, SMS, e-mail...).
   static Future<bool> shareText(String text, {String? subject}) =>
-      _call('shareText', {'text': text, if (subject != null) 'subject': subject});
+      _call('shareText', {'text': text, 'subject': ?subject});
 
   /// Saves [text] as a file in the phone's Downloads folder (Android 10+).
   static Future<bool> saveDownload(String fileName, String text,
