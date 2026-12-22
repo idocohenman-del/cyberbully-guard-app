@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'api_service.dart';
 import 'protection_channel.dart';
+import 'retry_policy.dart';
 import 'server_features.dart';
 import 'session.dart';
 
@@ -77,6 +80,7 @@ class ChildProtection {
   }
 
   static Future<void> _forgetFamily() async {
+    _pairDone();
     await Session.clearFamilyId();
     await ProtectionChannel.clear();
     await Session.clearDevice();
@@ -105,8 +109,34 @@ class ChildProtection {
     }
   }
 
+  // Pairing that failed for network reasons (server waking up) is retried a
+  // few times while the app runs, instead of leaving the phone on the 24 h
+  // access token until the next app start. A failed *forced* pairing (after a
+  // password sign-in) stays forced, because the old key may be revoked.
+  static Timer? _pairRetry;
+  static int _pairAttempts = 0;
+  static bool _forcePending = false;
+  static const _pairPolicy =
+      RetryPolicy(base: Duration(seconds: 20), cap: Duration(minutes: 5), maxRetries: 5);
+
+  static void _schedulePairRetry(bool force) {
+    if (force) _forcePending = true;
+    if ((_pairRetry?.isActive ?? false) || _pairAttempts >= _pairPolicy.maxRetries) return;
+    _pairRetry = Timer(_pairPolicy.delay(_pairAttempts++), () {
+      unawaited(syncNative(forcePair: _forcePending));
+    });
+  }
+
+  static void _pairDone() {
+    _pairRetry?.cancel();
+    _pairRetry = null;
+    _pairAttempts = 0;
+    _forcePending = false;
+  }
+
   static Future<void> _sync(bool forcePair) async {
     if (await Session.familyId() == null) return; // not linked (yet): nothing to set up
+    forcePair = forcePair || _forcePending;
     await ServerFeatures.load();
     var device = await Session.deviceToken();
     final canPair = ServerFeatures.has(ServerFeatures.deviceRegister) && Session.token != null;
@@ -116,19 +146,22 @@ class ChildProtection {
           name: 'Android phone',
           replaces: await Session.deviceId(),
         );
-        final token = d['device_token'] as String?;
-        final id = d['device_id'] as String?;
-        if (token != null && id != null) {
+        final token = d['device_token'];
+        final id = d['device_id'];
+        if (token is String && id is String) {
           await Session.saveDevice(token: token, id: id);
           device = token;
+          _pairDone();
         }
       } on ApiException catch (e) {
         if (e.statusCode == 400) {
           // "not linked to any family": the cached family id was stale.
+          _pairDone();
           await _forgetFamily();
           return;
         }
-        // Offline: keep what we have and try again on the next start.
+        // Offline / server waking up: try again shortly (and on the next start).
+        if (e.isNetwork || (e.statusCode ?? 0) >= 500) _schedulePairRetry(forcePair);
       }
     }
 
