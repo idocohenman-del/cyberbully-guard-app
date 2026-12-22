@@ -529,7 +529,7 @@ class _HelpCard extends StatelessWidget {
                   ),
                 TextButton.icon(
                   onPressed: onSupport,
-                  icon: const Icon(Icons.support_outlined),
+                  icon: const Icon(Icons.forum_outlined),
                   label: const Text('Other ways to get support'),
                 ),
               ],

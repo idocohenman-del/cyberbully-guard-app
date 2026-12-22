@@ -14,10 +14,10 @@ class SupportScreen extends StatelessWidget {
 
   static const _lines = <_Line>[
     _Line('1201', 'ERAN', 'Emotional support. Talk to someone, about anything.',
-        Icons.support_agent_outlined),
+        Icons.support_agent),
     _Line('105', 'Online safety hotline', 'For kids hurt, threatened or blackmailed online.',
-        Icons.shield_moon_outlined),
-    _Line('100', 'Police', 'If you are in danger right now.', Icons.local_police_outlined),
+        Icons.shield_outlined),
+    _Line('100', 'Police', 'If you are in danger right now.', Icons.local_police),
   ];
 
   Future<void> _call(BuildContext context, String number) async {

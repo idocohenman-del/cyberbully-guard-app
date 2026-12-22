@@ -183,7 +183,7 @@ class _GuardianSteps extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.checklist_rounded, color: c.onSurfaceVariant, size: 20),
+                Icon(Icons.checklist, color: c.onSurfaceVariant, size: 20),
                 const SizedBox(width: Space.sm),
                 Text('What your guardian does first', style: context.text.titleSmall),
               ],
