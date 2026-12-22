@@ -153,11 +153,73 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
             ),
           ],
         ),
-        body: _error != null
-            ? ErrorView(message: _error!, onRetry: _load)
-            : _loaded == null
-                ? const LoadingView()
-                : _buildForm(context, _loaded!),
+        body: StateSwitcher(
+          stateKey: _error != null ? 'error' : (_loaded == null ? 'loading' : 'form'),
+          child: _error != null
+              ? ErrorView(message: _error!, onRetry: _load)
+              : _loaded == null
+                  ? const LoadingView()
+                  : _buildForm(context, _loaded!),
+        ),
+        // Unsaved changes: a bar slides up with a big Save button.
+        bottomNavigationBar: AnimatedSlide(
+          offset: dirty ? Offset.zero : const Offset(0, 1.2),
+          duration: Motion.of(context, Motion.medium),
+          curve: Motion.curve,
+          child: AnimatedOpacity(
+            opacity: dirty ? 1 : 0,
+            duration: Motion.of(context, Motion.fast),
+            child: IgnorePointer(
+              ignoring: !dirty,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.md),
+                  child: Material(
+                    elevation: 3,
+                    shadowColor: Colors.black26,
+                    color: context.colors.inverseSurface,
+                    borderRadius: Radii.card,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, color: context.colors.onInverseSurface),
+                          const SizedBox(width: Space.sm),
+                          Expanded(
+                            child: Text(
+                              'Unsaved changes',
+                              style: context.text.titleSmall
+                                  ?.copyWith(color: context.colors.onInverseSurface),
+                            ),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(96, 44),
+                              backgroundColor: context.colors.inversePrimary,
+                              foregroundColor: context.colors.onPrimaryContainer,
+                            ),
+                            onPressed: (_saving || !dirty)
+                                ? null
+                                : () {
+                                    tapFeedback();
+                                    _save();
+                                  },
+                            child: _saving
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Text('Save'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -186,7 +248,11 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               ButtonSegment(value: 'urgent_only', icon: Icon(Icons.priority_high), label: Text('Urgent only')),
             ],
             selected: {urgentOnly ? 'urgent_only' : 'instant'},
-            onSelectionChanged: (v) => _set('push_mode', v.first),
+            showSelectedIcon: false,
+            onSelectionChanged: (v) {
+              selectFeedback();
+              _set('push_mode', v.first);
+            },
           ),
         ),
         Padding(
