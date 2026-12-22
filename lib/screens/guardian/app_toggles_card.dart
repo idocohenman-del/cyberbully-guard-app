@@ -11,7 +11,11 @@ import '../../widgets/common.dart';
 /// Family settings). A switched-off app's messages never leave the child's
 /// phone. Changes are optimistic and roll back if the server refuses.
 class AppTogglesCard extends StatefulWidget {
-  const AppTogglesCard({super.key});
+  const AppTogglesCard({super.key, this.debugSettings});
+
+  /// Tests only: start with these settings instead of loading them.
+  @visibleForTesting
+  final FamilySettings? debugSettings;
 
   @override
   State<AppTogglesCard> createState() => _AppTogglesCardState();
@@ -26,6 +30,13 @@ class _AppTogglesCardState extends State<AppTogglesCard> {
   @override
   void initState() {
     super.initState();
+    final d = widget.debugSettings;
+    if (d != null) {
+      _settings = d;
+      _monitored = d.monitoredApps;
+      _expanded = true;
+      return;
+    }
     _load();
   }
 

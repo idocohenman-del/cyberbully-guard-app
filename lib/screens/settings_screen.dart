@@ -9,11 +9,13 @@ import '../services/server_features.dart';
 import '../services/session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'about_privacy_screen.dart';
 import 'account/export_screen.dart';
 import 'child/battery_setup_screen.dart';
 import 'guardian/devices_screen.dart';
 import 'guardian/family_settings_screen.dart';
 import 'guardian/guardians_screen.dart';
+import 'guardian/help_history_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -222,6 +224,7 @@ class SettingsScreen extends StatelessWidget {
                         onTap: () => Navigator.push(
                             context, MaterialPageRoute(builder: (_) => const GuardiansScreen())),
                       ),
+                    if (ServerFeatures.has(ServerFeatures.checkins)) SettingsTile(icon: Icons.volunteer_activism_outlined, color: brand.child, title: 'Help requests', subtitle: 'Every time your child asked for help', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpHistoryScreen()))),
                     if (ServerFeatures.has(ServerFeatures.devices))
                       SettingsTile(
                         icon: Icons.phone_android,
@@ -268,6 +271,7 @@ class SettingsScreen extends StatelessWidget {
             index: i++,
             child: SettingsGroup(
               children: [
+                SettingsTile(icon: Icons.shield_outlined, color: c.secondary, title: 'About & privacy', subtitle: 'What is collected, kept and for how long', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPrivacyScreen()))),
                 SettingsTile(
                   icon: Icons.privacy_tip_outlined,
                   color: c.secondary,

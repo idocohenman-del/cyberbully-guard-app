@@ -262,6 +262,18 @@ class AlertsController extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// Tests only: show these alerts as if they had just been loaded.
+  @visibleForTesting
+  void debugSetAlerts(List<Alert> alerts, {bool hasMore = false}) {
+    _alerts
+      ..clear()
+      ..addAll(alerts);
+    _hasMore = hasMore;
+    _loadedOnce = true;
+    _error = null;
+    _changed();
+  }
+
   /// Requests still in flight when the guardian signs out finish after the
   /// home screen (and this controller) is gone: their updates are dropped.
   @override

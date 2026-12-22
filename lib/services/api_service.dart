@@ -178,6 +178,33 @@ class ApiService {
     }
   }
 
+  /// The server's answer had an unexpected shape (wrong version, proxy page):
+  /// a readable error instead of a raw type error on screen.
+  static const _unexpected = ApiException(
+      'The server sent an answer this app doesn\'t understand. Try again, or update the app.');
+
+  static Map<String, dynamic> _asMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return data.cast<String, dynamic>();
+    throw _unexpected;
+  }
+
+  /// null stays null (callers default it); anything but a list is an error.
+  static List<dynamic>? _asList(dynamic data) {
+    if (data == null || data is List) return data as List<dynamic>?;
+    throw _unexpected;
+  }
+
+  static String _stringOrThrow(Object? v) => v is String ? v : throw _unexpected;
+
+  static Alert? _alertOrNull(Map<String, dynamic> m) {
+    try {
+      return Alert.fromJson(m);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static ApiException _networkError(String raw) =>
       ApiException(networkMessage(classifyNetworkError(raw)), kind: ApiErrorKind.network);
 
@@ -209,11 +236,11 @@ class ApiService {
       }
       if (res.statusCode == 401 || res.statusCode == 422) return false;
       if (res.statusCode != 200) return null;
-      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-      await Session.updateTokens(
-        token: data['access_token'] as String,
-        refreshToken: data['refresh_token'] as String?,
-      );
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final access = data is Map ? data['access_token'] : null;
+      if (access is! String) return null; // unexpected answer: stay signed in, try later
+      final refresh = data['refresh_token'];
+      await Session.updateTokens(token: access, refreshToken: refresh is String ? refresh : null);
       if (Session.role == 'child') unawaited(ChildProtection.syncNative());
       return true;
     } on TimeoutException {
@@ -255,14 +282,14 @@ class ApiService {
     required String lastName,
     required String idNumber,
   }) async {
-    final data = await _send('POST', '/auth/register', auth: false, body: {
+    final data = _asMap(await _send('POST', '/auth/register', auth: false, body: {
       'email': email,
       'password': password,
       'role': role,
       'first_name': firstName,
       'last_name': lastName,
       'id_number': idNumber,
-    }) as Map<String, dynamic>;
+    }));
     await _storeLogin(data);
     return data;
   }
@@ -271,21 +298,26 @@ class ApiService {
     required String email,
     required String password,
   }) async {
-    final data = await _send('POST', '/auth/login', auth: false, body: {
+    final data = _asMap(await _send('POST', '/auth/login', auth: false, body: {
       'email': email,
       'password': password,
       'device': 'Android phone', // shown in the account's session list
-    }) as Map<String, dynamic>;
+    }));
     await _storeLogin(data);
     return data;
   }
 
-  static Future<void> _storeLogin(Map<String, dynamic> data) => Session.save(
-        token: data['access_token'] as String,
-        role: data['role'] as String,
-        userId: data['user_id'] as String,
-        refreshToken: data['refresh_token'] as String?,
-      );
+  static Future<void> _storeLogin(Map<String, dynamic> data) {
+    final token = data['access_token'], role = data['role'], id = data['user_id'];
+    if (token is! String || role is! String || id is! String) throw _unexpected;
+    final refresh = data['refresh_token'];
+    return Session.save(
+      token: token,
+      role: role,
+      userId: id,
+      refreshToken: refresh is String ? refresh : null,
+    );
+  }
 
   static Future<void> updateFcmToken(String fcmToken) async {
     if (Session.token == null) return;
@@ -310,16 +342,16 @@ class ApiService {
 
   /// Everything stored about this account (GET /auth/export, 5 per hour).
   static Future<Map<String, dynamic>> exportData() async =>
-      await _send('GET', '/auth/export') as Map<String, dynamic>;
+      _asMap(await _send('GET', '/auth/export'));
 
   /// "Sign out everywhere" (lost phone): every session and device token ends.
   static Future<void> logoutEverywhere() => _send('POST', '/auth/logout-all');
 
   /// Permanent. The server needs the password and the word DELETE.
   static Future<Map<String, dynamic>> deleteAccount(String password) async =>
-      await _send('POST', '/auth/delete-account',
+      _asMap(await _send('POST', '/auth/delete-account',
           sessionOn401: false,
-          body: {'password': password, 'confirm': 'DELETE'}) as Map<String, dynamic>;
+          body: {'password': password, 'confirm': 'DELETE'}));
 
   // ── Alerts (guardian) ──────────────────────────────────────────────────────
 
@@ -337,8 +369,12 @@ class ApiService {
       if (before != null) 'before': before.toUtc().toIso8601String(),
       if (childId != null) 'child_id': childId,
       if (minSeverity != null && minSeverity > 0) 'min_severity': '$minSeverity',
-    }) as List<dynamic>;
-    final items = list.whereType<Map<String, dynamic>>().map(Alert.fromJson).toList();
+    });
+    final items = <Alert>[];
+    for (final m in (_asList(list) ?? const []).whereType<Map<String, dynamic>>()) {
+      final a = _alertOrNull(m);
+      if (a != null) items.add(a); // one odd row must not hide every alert
+    }
     // More than we asked for = the server doesn't page, so this is everything.
     final hasMore = items.length == limit;
     return AlertPage(items, hasMore: hasMore);
@@ -346,7 +382,7 @@ class ApiService {
 
   /// One alert (to open it from a tapped push). Needs GET /alerts/{id}.
   static Future<Alert> getAlert(String alertId) async =>
-      Alert.fromJson(await _send('GET', '/alerts/$alertId') as Map<String, dynamic>);
+      _alertOrNull(_asMap(await _send('GET', '/alerts/$alertId'))) ?? (throw _unexpected);
 
   static Future<void> markAlertRead(String alertId) =>
       _send('PUT', '/alerts/$alertId/read');
@@ -385,17 +421,17 @@ class ApiService {
   /// Why the alert fired, in plain words. Never contains the message text.
   static Future<AlertExplanation> explainAlert(String alertId) async =>
       AlertExplanation.fromJson(
-          await _send('GET', '/alerts/$alertId/explain') as Map<String, dynamic>);
+          _asMap(await _send('GET', '/alerts/$alertId/explain')));
 
   /// Conversation coach for this alert. [ageBand] is kept on this phone only
   /// (the server never stores the child's age).
   static Future<CoachPlan> coach(String alertId, {String? ageBand}) async =>
-      CoachPlan.fromJson(await _send('GET', '/alerts/$alertId/coach',
-          query: {if (ageBand != null) 'age_band': ageBand}) as Map<String, dynamic>);
+      CoachPlan.fromJson(_asMap(await _send('GET', '/alerts/$alertId/coach',
+          query: {if (ageBand != null) 'age_band': ageBand})));
 
   /// Same summary the daily push sends, for an in-app card.
   static Future<Map<String, dynamic>> digest({int hours = 24}) async =>
-      await _send('GET', '/alerts/digest', query: {'hours': '$hours'}) as Map<String, dynamic>;
+      _asMap(await _send('GET', '/alerts/digest', query: {'hours': '$hours'}));
 
   /// [digest] as a model (the dashboard's "Today" card).
   static Future<Digest> digestSummary({int hours = 24}) async =>
@@ -403,10 +439,10 @@ class ApiService {
 
   /// Who keeps sending harmful messages, with a 7-day trend. No message text.
   static Future<List<SenderStat>> senders({int days = 30, String? childId}) async =>
-      ((await _send('GET', '/alerts/senders', query: {
+      ((_asList(await _send('GET', '/alerts/senders', query: {
                 'days': '$days',
                 if (childId != null) 'child_id': childId,
-              }) as List<dynamic>?) ??
+              }))) ??
               const [])
           .whereType<Map<String, dynamic>>()
           .map(SenderStat.fromJson)
@@ -416,12 +452,12 @@ class ApiService {
 
   /// Idempotent on the server: returns the existing family if there is one.
   static Future<Map<String, dynamic>> createFamily() async =>
-      await _send('POST', '/family/create') as Map<String, dynamic>;
+      _asMap(await _send('POST', '/family/create'));
 
   /// Returns {} when the guardian has no family yet (404).
   static Future<Map<String, dynamic>> getFamily() async {
     try {
-      return await _send('GET', '/family/members') as Map<String, dynamic>;
+      return _asMap(await _send('GET', '/family/members'));
     } on ApiException catch (e) {
       if (e.statusCode == 404) return {};
       rethrow;
@@ -429,25 +465,24 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> joinFamily(String inviteCode) async =>
-      await _send('POST', '/family/join', body: {'invite_code': inviteCode})
-          as Map<String, dynamic>;
+      _asMap(await _send('POST', '/family/join', body: {'invite_code': inviteCode}));
 
   static Future<void> removeChild(String childId) =>
       _send('DELETE', '/family/members/$childId');
 
   static Future<List<dynamic>> getRegisteredChildren() async =>
-      (await _send('GET', '/family/registered-children') as List<dynamic>?) ?? const [];
+      (_asList(await _send('GET', '/family/registered-children'))) ?? const [];
 
   static Future<Map<String, dynamic>> addRegisteredChild({
     required String firstName,
     required String lastName,
     required String idNumber,
   }) async =>
-      await _send('POST', '/family/registered-children', body: {
+      _asMap(await _send('POST', '/family/registered-children', body: {
         'first_name': firstName,
         'last_name': lastName,
         'id_number': idNumber,
-      }) as Map<String, dynamic>;
+      }));
 
   static Future<void> removeRegisteredChild(String rcId) =>
       _send('DELETE', '/family/registered-children/$rcId');
@@ -455,35 +490,34 @@ class ApiService {
   // ── Family settings, co-guardians, phones (guardian) ──────────────────────
 
   static Future<FamilySettings> getSettings() async =>
-      FamilySettings.fromJson(await _send('GET', '/family/settings') as Map<String, dynamic>);
+      FamilySettings.fromJson(_asMap(await _send('GET', '/family/settings')));
 
   /// Partial update: send only the changed keys. The server validates and
   /// answers 422 with a readable message for bad values.
   static Future<FamilySettings> updateSettings(Map<String, dynamic> changes) async =>
       FamilySettings.fromJson(
-          await _send('PUT', '/family/settings', body: changes) as Map<String, dynamic>);
+          _asMap(await _send('PUT', '/family/settings', body: changes)));
 
   /// New child invite code; children already linked stay linked.
   static Future<String> rotateInviteCode() async =>
-      (await _send('POST', '/family/invite/rotate') as Map<String, dynamic>)['invite_code'] as String;
+      _stringOrThrow(_asMap(await _send('POST', '/family/invite/rotate'))['invite_code']);
 
   static Future<GuardiansInfo> getGuardians() async =>
-      GuardiansInfo.fromJson(await _send('GET', '/family/guardians') as Map<String, dynamic>);
+      GuardiansInfo.fromJson(_asMap(await _send('GET', '/family/guardians')));
 
   /// One-time code for a second guardian, valid 48 h. Shown once only.
   static Future<Map<String, dynamic>> inviteGuardian() async =>
-      await _send('POST', '/family/guardians/invite') as Map<String, dynamic>;
+      _asMap(await _send('POST', '/family/guardians/invite'));
 
   static Future<Map<String, dynamic>> joinAsGuardian(String code) async =>
-      await _send('POST', '/family/guardians/join', body: {'code': code.trim().toUpperCase()})
-          as Map<String, dynamic>;
+      _asMap(await _send('POST', '/family/guardians/join', body: {'code': code.trim().toUpperCase()}));
 
   /// The owner removes a co-guardian, or a co-guardian leaves (own id).
   static Future<void> removeGuardian(String guardianId) =>
       _send('DELETE', '/family/guardians/$guardianId');
 
   static Future<List<ChildDevice>> getDevices() async =>
-      ((await _send('GET', '/family/devices') as List<dynamic>?) ?? const [])
+      ((_asList(await _send('GET', '/family/devices'))) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(ChildDevice.fromJson)
           .toList();
@@ -493,7 +527,7 @@ class ApiService {
   // ── Check-ins (guardian) ───────────────────────────────────────────────────
 
   static Future<List<CheckInTemplate>> checkinTemplates() async =>
-      ((await _send('GET', '/checkins/templates') as List<dynamic>?) ?? const [])
+      ((_asList(await _send('GET', '/checkins/templates'))) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map((t) => CheckInTemplate(t['id'] as String? ?? '', t['text'] as String? ?? ''))
           .where((t) => t.id.isNotEmpty)
@@ -501,17 +535,17 @@ class ApiService {
 
   static Future<Map<String, dynamic>> sendCheckin(String childId,
           {String? templateId, String? message}) async =>
-      await _send('POST', '/checkins', body: {
+      _asMap(await _send('POST', '/checkins', body: {
         'child_id': childId,
         if (templateId != null) 'template_id': templateId,
         if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
-      }) as Map<String, dynamic>;
+      }));
 
   static Future<List<CheckIn>> listCheckins({String? childId, int days = 30}) async =>
-      ((await _send('GET', '/checkins', query: {
+      ((_asList(await _send('GET', '/checkins', query: {
                 'days': '$days',
                 if (childId != null) 'child_id': childId,
-              }) as List<dynamic>?) ??
+              }))) ??
               const [])
           .whereType<Map<String, dynamic>>()
           .map(CheckIn.fromJson)
@@ -522,23 +556,23 @@ class ApiService {
   // ── Reports (guardian) ─────────────────────────────────────────────────────
 
   static Future<WellbeingReport> wellbeing({int days = 7, String? childId}) async =>
-      WellbeingReport.fromJson(await _send('GET', '/reports/wellbeing', query: {
+      WellbeingReport.fromJson(_asMap(await _send('GET', '/reports/wellbeing', query: {
         'days': '$days',
         if (childId != null) 'child_id': childId,
-      }) as Map<String, dynamic>);
+      })));
 
   static Future<RiskInsights> insights({int days = 30, String? childId}) async =>
-      RiskInsights.fromJson(await _send('GET', '/reports/insights', query: {
+      RiskInsights.fromJson(_asMap(await _send('GET', '/reports/insights', query: {
         'days': '$days',
         if (childId != null) 'child_id': childId,
-      }) as Map<String, dynamic>);
+      })));
 
   // ── Child ──────────────────────────────────────────────────────────────────
 
   /// null = not linked to a family yet (server answers 404).
   static Future<Map<String, dynamic>?> getChildStatus() async {
     try {
-      return await _send('GET', '/family/child-status') as Map<String, dynamic>;
+      return _asMap(await _send('GET', '/family/child-status'));
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;
@@ -627,7 +661,7 @@ class ApiService {
   static Future<void> sendOkSignal() => _send('POST', '/checkins/help', body: {'kind': 'ok'});
 
   static Future<List<PendingCheckIn>> pendingCheckins() async =>
-      ((await _send('GET', '/checkins/pending') as List<dynamic>?) ?? const [])
+      ((_asList(await _send('GET', '/checkins/pending'))) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(PendingCheckIn.fromJson)
           .toList();
@@ -643,13 +677,13 @@ class ApiService {
 
   /// Which apps the guardian wants checked (empty = all supported apps).
   static Future<Map<String, dynamic>> childConfig({String? token}) async =>
-      await _send('GET', '/family/child-config', token: token) as Map<String, dynamic>;
+      _asMap(await _send('GET', '/family/child-config', token: token));
 
   /// Pairs this phone: a long-lived, revocable token for the native sender.
   /// Needs the child's normal sign-in. [replaces] = this phone's old device id.
   static Future<Map<String, dynamic>> registerDevice({String? name, String? replaces}) async =>
-      await _send('POST', '/devices/register', body: {
+      _asMap(await _send('POST', '/devices/register', body: {
         if (name != null) 'name': name,
         if (replaces != null) 'replaces': replaces,
-      }) as Map<String, dynamic>;
+      }));
 }
