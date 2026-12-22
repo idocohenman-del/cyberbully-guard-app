@@ -116,7 +116,9 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
     final info = _info;
     return Scaffold(
       appBar: AppBar(title: const Text('Guardians')),
-      body: _error != null
+      body: StateSwitcher(
+        stateKey: _error != null ? 'error' : (info == null ? 'loading' : 'list'),
+        child: _error != null
           ? ErrorView(message: _error!, onRetry: _load)
           : info == null
               ? const LoadingView()
@@ -126,10 +128,16 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
                     padding: const EdgeInsets.only(bottom: Space.xxl),
                     children: [
                       const SectionHeader('IN THIS FAMILY'),
+                      SettingsGroup(
+                        children: [
                       for (final g in info.guardians)
                         ListTile(
-                          leading: CircleAvatar(
-                            child: Text((g.name.isEmpty ? g.email : g.name)[0].toUpperCase()),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: Space.lg, vertical: Space.xs),
+                          leading: InitialAvatar(
+                            g.name.isEmpty ? g.email : g.name,
+                            color: context.colors.onPrimaryContainer,
+                            background: context.colors.primaryContainer,
                           ),
                           title: Text(g.name.isEmpty ? g.email : g.name),
                           subtitle: Text([
@@ -145,13 +153,15 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
                                 )
                               : null,
                         ),
+                        ],
+                      ),
                       if (info.iAmOwner) ...[
                         const SectionHeader('INVITE A SECOND GUARDIAN'),
                         if (_newCode != null)
                           _CodeCard(code: _newCode!, expires: _newCodeExpires)
                         else if (info.invitePending)
                           ListTile(
-                            leading: const Icon(Icons.hourglass_top),
+                            leading: IconBadge(Icons.hourglass_top, color: context.brand.accent),
                             title: const Text('An invite is waiting to be used'),
                             subtitle: Text(info.inviteExpiresAt == null
                                 ? 'Make a new code if you lost it'
@@ -187,6 +197,7 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
                     ],
                   ),
                 ),
+      ),
     );
   }
 
@@ -205,44 +216,46 @@ class _CodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-      child: Card(
-        color: c.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Guardian code', style: context.text.labelLarge?.copyWith(color: c.onPrimaryContainer)),
-              const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      code,
-                      style: context.text.headlineSmall?.copyWith(
-                          letterSpacing: 3, fontWeight: FontWeight.w700, color: c.onPrimaryContainer),
-                    ),
+      child: FadeSlideIn(
+        child: GradientHero(
+          icon: Icons.supervisor_account_outlined,
+          title: 'Guardian code',
+          subtitle: 'Works once, for 48 hours. It is shown only now: the server keeps only a '
+              'scrambled copy. The other parent opens Settings > Guardians > Join.',
+          footer: Container(
+            padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: Radii.field,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    code,
+                    style: context.text.headlineSmall?.copyWith(
+                        letterSpacing: 3, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
-                  IconButton(
-                    tooltip: 'Copy',
-                    icon: const Icon(Icons.copy),
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: code));
-                      if (context.mounted) showSnack(context, 'Code copied');
-                    },
+                ),
+                IconButton(
+                  tooltip: 'Copy',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: context.brand.heroStart,
+                    minimumSize: const Size(48, 48),
                   ),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
-              Text(
-                'Works once, for 48 hours. It is shown only now: the server keeps only a '
-                'scrambled copy. The other parent opens Settings > Guardians > Join.',
-                style: context.text.bodySmall?.copyWith(color: c.onPrimaryContainer),
-              ),
-            ],
+                  icon: const Icon(Icons.copy),
+                  onPressed: () async {
+                    tapFeedback();
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (context.mounted) showSnack(context, 'Code copied');
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
