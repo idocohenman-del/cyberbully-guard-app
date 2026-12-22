@@ -316,7 +316,9 @@ class AlertsController extends ChangeNotifier {
     notifyListeners();
     // First load of this app run: paint the dashboard from the offline copy
     // (no message text) while the network answers.
-    if (!_loadedOnce) await _warmStart();
+    // The saved-copy read runs alongside the network request (it never
+    // throws); whichever answers first is shown, the network always wins.
+    final warm = _loadedOnce ? null : _warmStart();
     try {
       // Every alert of the last 14 days (the dashboard compares two weeks),
       // newest first, in pages, up to a safety cap.
@@ -361,6 +363,12 @@ class AlertsController extends ChangeNotifier {
       }
       _warmSavedAt = null;
     } finally {
+      if (warm != null) await warm;
+      if (_warmSavedAt != null) {
+        // The saved copy landed after a failed load: it is what stays on screen.
+        _offlineSavedAt ??= _warmSavedAt;
+        _warmSavedAt = null;
+      }
       _loading = false;
       _changed();
     }

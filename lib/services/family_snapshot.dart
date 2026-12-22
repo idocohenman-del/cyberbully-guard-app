@@ -51,6 +51,16 @@ class FamilySnapshot {
     return c == null ? null : FamilySnapshot.fromJson(c.$1, cachedAt: c.$2);
   }
 
+  /// [load] that never throws: (snapshot, null) or (null, the error). Safe to
+  /// start early and await later.
+  static Future<(FamilySnapshot?, ApiException?)> loadResult() async {
+    try {
+      return (await load(), null);
+    } on ApiException catch (e) {
+      return (null, e);
+    }
+  }
+
   /// Creates the family if needed (idempotent), then reads members and
   /// registered children. Offline: the saved copy, else the error.
   static Future<FamilySnapshot> load() async {
