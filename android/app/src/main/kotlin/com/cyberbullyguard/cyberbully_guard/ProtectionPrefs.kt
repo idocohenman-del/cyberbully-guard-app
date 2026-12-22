@@ -29,6 +29,10 @@ object ProtectionPrefs {
     private const val K_LISTENER = "listener_connected"
     private const val K_SENT_COUNT = "sent_since_heartbeat"
     private const val K_MONITORED = "monitored_apps"   // guardian's filter, lower-case app names
+    private const val K_LISTENER_LOST = "listener_lost_at"  // when Android unbound the listener (0 = bound)
+    // One notice per problem (cleared when it is fixed): see Health.kt
+    const val ONCE_LISTENER = "notified_listener_lost"
+    const val ONCE_ACCESS = "notified_access_off"
 
     private fun p(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -119,8 +123,29 @@ object ProtectionPrefs {
         .apply()
 
     fun listenerConnected(ctx: Context) = p(ctx).getBoolean(K_LISTENER, false)
-    fun setListenerConnected(ctx: Context, v: Boolean) =
-        p(ctx).edit().putBoolean(K_LISTENER, v).apply()
+    fun setListenerConnected(ctx: Context, v: Boolean) {
+        val prefs = p(ctx)
+        val e = prefs.edit().putBoolean(K_LISTENER, v)
+        if (v) {
+            e.putLong(K_LISTENER_LOST, 0L).putBoolean(ONCE_LISTENER, false)
+        } else if (prefs.getLong(K_LISTENER_LOST, 0L) == 0L) {
+            e.putLong(K_LISTENER_LOST, System.currentTimeMillis())
+        }
+        e.apply()
+    }
+
+    /** When Android last unbound the listener without it coming back (0 = it is bound). */
+    fun listenerLostAt(ctx: Context): Long = p(ctx).getLong(K_LISTENER_LOST, 0L)
+
+    /** True only the first time for [key] until [resetOnce] (one notice per problem). */
+    fun takeOnce(ctx: Context, key: String): Boolean {
+        val prefs = p(ctx)
+        if (prefs.getBoolean(key, false)) return false
+        prefs.edit().putBoolean(key, true).apply()
+        return true
+    }
+
+    fun resetOnce(ctx: Context, key: String) = p(ctx).edit().putBoolean(key, false).apply()
 
     // ── Live system checks (cheap, no I/O beyond a settings read) ───────────
 

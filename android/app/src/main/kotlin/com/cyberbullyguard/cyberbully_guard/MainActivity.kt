@@ -2,9 +2,11 @@ package com.cyberbullyguard.cyberbully_guard
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import io.flutter.embedding.android.FlutterActivity
@@ -42,6 +44,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "clearConfig" -> {
+                    HelpQueue.clear(this)
                     Pipeline.reset(this)
                     ProtectionPrefs.clear(this)
                     result.success(null)
@@ -57,8 +60,16 @@ class MainActivity : FlutterActivity() {
                         "queued" to MessageQueue.size(),
                         "lastSentAt" to ProtectionPrefs.lastSentAt(this),
                         "lastHeartbeatAt" to ProtectionPrefs.lastHeartbeatAt(this),
+                        "listenerLostAt" to ProtectionPrefs.listenerLostAt(this),
+                        "helpPending" to HelpQueue.isPending(this),
+                        "helpQueuedAt" to HelpQueue.queuedAt(this),
                     )
                 )
+                "queueHelp" -> result.success(HelpQueue.queue(this, call.argument<String>("note")))
+                "rebindListener" -> {
+                    ListenerWatch.rebind(this) // no notice: the child is looking at the app
+                    result.success(null)
+                }
                 "checkPermission" -> result.success(ProtectionPrefs.notificationAccess(this))
                 "openSettings" -> {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -93,6 +104,13 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent.createChooser(send, null))
                     }.isSuccess)
                 }
+                "saveDownload" -> result.success(
+                    saveToDownloads(
+                        call.argument<String>("name") ?: "cyberbully-guard-export.json",
+                        call.argument<String>("text").orEmpty(),
+                        call.argument<String>("mime") ?: "application/json",
+                    )
+                )
                 "openAppDetails" -> result.success(runCatching {
                     startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
@@ -106,6 +124,26 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         NativeBridge.channel = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** MediaStore Downloads (Android 10+): no storage permission needed. */
+    private fun saveToDownloads(name: String, text: String, mime: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || text.isEmpty()) return false
+        return runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return@runCatching false
+            val out = contentResolver.openOutputStream(uri) ?: return@runCatching false
+            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            true
+        }.getOrDefault(false)
     }
 
     private fun ensureListenerBound() {

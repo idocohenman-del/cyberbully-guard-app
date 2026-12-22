@@ -20,7 +20,7 @@ class ProtectionTest {
   ProtectionTest._();
 
   /// Checks that need no network: what the phone itself knows.
-  static List<ProtectionCheck> local(ProtectionStatus s) => [
+  static List<ProtectionCheck> local(ProtectionStatus s, {DateTime? now}) => [
         ProtectionCheck(
           'access',
           'Notification access',
@@ -39,8 +39,12 @@ class ProtectionTest {
               ? 'Needs notification access first.'
               : s.listenerConnected
                   ? 'Android has started the message listener.'
-                  : 'Android hasn\'t started the listener yet. If this stays, turn notification '
-                      'access off and on again, or restart the phone.',
+                  : s.listenerLostAt != null
+                      ? 'Android stopped the listener ${_since(s.listenerLostAt!, now ?? DateTime.now())}. '
+                          'The app asked it to restart; if this stays, turn notification access off '
+                          'and on again, or restart the phone.'
+                      : 'Android hasn\'t started the listener yet. If this stays, turn notification '
+                          'access off and on again, or restart the phone.',
         ),
         ProtectionCheck(
           'signin',
@@ -63,7 +67,33 @@ class ProtectionTest {
         if (s.queued > 0)
           ProtectionCheck('queue', 'Waiting to send', CheckState.warn,
               '${s.queued} waiting for internet. They are sent automatically.'),
+        if (s.helpPending)
+          const ProtectionCheck('help', 'Help request waiting', CheckState.warn,
+              'Your "I need help" is saved and is sent as soon as the phone is online.'),
+        if (s.configured && !s.authExpired) _lastContact(s, now ?? DateTime.now()),
       ];
+
+  /// Heartbeats are every ~6 h: more than 13 h without one means the phone
+  /// hasn't been able to reach the server for a while.
+  static ProtectionCheck _lastContact(ProtectionStatus s, DateTime now) {
+    final last = s.lastHeartbeatAt ?? s.lastSentAt;
+    if (last == null) {
+      return const ProtectionCheck('contact', 'Last contact with the server', CheckState.skipped,
+          'Not yet. The first check-in happens soon after setup.');
+    }
+    final h = now.difference(last).inHours;
+    final ago = h < 1 ? 'less than an hour ago' : (h < 48 ? '$h h ago' : '${h ~/ 24} days ago');
+    return ProtectionCheck('contact', 'Last contact with the server',
+        h > 13 ? CheckState.warn : CheckState.ok,
+        h > 13 ? '$ago. Check that the phone has internet.' : ago);
+  }
+
+  static String _since(DateTime t, DateTime now) {
+    final m = now.difference(t).inMinutes;
+    if (m < 60) return '${m < 1 ? 1 : m} min ago';
+    final h = m ~/ 60;
+    return h < 48 ? '$h h ago' : '${h ~/ 24} days ago';
+  }
 
   /// The round trip through the server (POST /alerts/test).
   static List<ProtectionCheck> server(TestAlertResult r) => [

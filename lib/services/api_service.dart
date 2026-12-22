@@ -11,6 +11,7 @@ import '../models/summary.dart';
 import '../models/test_alert.dart';
 import 'child_protection.dart';
 import 'network_errors.dart';
+import 'protection_channel.dart';
 import 'retry_policy.dart';
 import 'server_features.dart';
 import 'session.dart';
@@ -298,6 +299,10 @@ class ApiService {
     ]);
   }
 
+  /// Everything stored about this account (GET /auth/export, 5 per hour).
+  static Future<Map<String, dynamic>> exportData() async =>
+      await _send('GET', '/auth/export') as Map<String, dynamic>;
+
   /// "Sign out everywhere" (lost phone): every session and device token ends.
   static Future<void> logoutEverywhere() => _send('POST', '/auth/logout-all');
 
@@ -329,6 +334,10 @@ class ApiService {
     final hasMore = items.length == limit;
     return AlertPage(items, hasMore: hasMore);
   }
+
+  /// One alert (to open it from a tapped push). Needs GET /alerts/{id}.
+  static Future<Alert> getAlert(String alertId) async =>
+      Alert.fromJson(await _send('GET', '/alerts/$alertId') as Map<String, dynamic>);
 
   static Future<void> markAlertRead(String alertId) =>
       _send('PUT', '/alerts/$alertId/read');
@@ -538,18 +547,33 @@ class ApiService {
           kind: ApiErrorKind.unsupported);
     }
     final body = {if (note != null && note.trim().isNotEmpty) 'note': note.trim()};
-    final device = await Session.deviceToken();
-    dynamic data;
-    if (device != null) {
-      try {
-        data = await _send('POST', '/alerts/help', body: body, token: device);
-      } on ApiException catch (e) {
-        if (!e.isAuth) rethrow; // device token revoked: try the normal sign-in
+    try {
+      final device = await Session.deviceToken();
+      dynamic data;
+      if (device != null) {
+        try {
+          data = await _send('POST', '/alerts/help', body: body, token: device);
+        } on ApiException catch (e) {
+          if (!e.isAuth) rethrow; // device token revoked: try the normal sign-in
+        }
       }
+      data ??= await _send('POST', '/alerts/help', body: body);
+      return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
+    } on ApiException catch (e) {
+      // No internet / server waking up: never lose a call for help. The phone
+      // keeps it and sends it the moment it is online, even if the app closes.
+      if (e.isNetwork && await ProtectionChannel.queueHelp(note)) {
+        throw const ApiException(helpQueuedMessage, kind: ApiErrorKind.network);
+      }
+      rethrow;
     }
-    data ??= await _send('POST', '/alerts/help', body: body);
-    return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
   }
+
+  /// Shown when "I need help" was kept for later (see [sendHelpRequest]).
+  static const helpQueuedMessage =
+      'No connection right now, so your request is saved on this phone. It is sent '
+      'automatically as soon as you are online, and you\'ll get a notification. '
+      'If it\'s urgent, call your guardian or 1201 (ERAN).';
 
   /// The child's "Test protection" button: the server runs its model on a
   /// fixed sample (nothing from this phone is sent) and pushes every guardian

@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'screens/child_home.dart';
 import 'screens/guardian_home.dart';
 import 'screens/login_screen.dart';
+import 'screens/whats_new_sheet.dart';
 import 'services/api_service.dart';
 import 'services/app_settings.dart';
 import 'services/protection_channel.dart';
@@ -49,6 +50,7 @@ class _CyberBullyGuardAppState extends State<CyberBullyGuardApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => maybeShowWhatsNew(navigatorKey));
     // Any 401 anywhere in the app lands here: back to login, with a reason.
     _logoutSub = Session.onLoggedOut.listen((reason) {
       navigatorKey.currentState?.pushAndRemoveUntil(
