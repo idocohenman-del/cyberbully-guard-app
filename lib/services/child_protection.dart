@@ -43,6 +43,10 @@ class ChildProtection {
       return LinkState.linked;
     } on ApiException {
       return LinkState.unknown;
+    } catch (_) {
+      // Anything unexpected (odd answer, platform error): treat as "couldn't
+      // ask" so the screen offers a retry instead of failing silently.
+      return LinkState.unknown;
     }
   }
 
