@@ -389,12 +389,14 @@ class ApiService {
   static Future<AlertPage> getAlerts({
     int limit = 50,
     DateTime? before,
+    DateTime? since,
     String? childId,
     int? minSeverity,
   }) async {
     final list = await _send('GET', '/alerts', query: {
       'limit': '$limit',
       if (before != null) 'before': before.toUtc().toIso8601String(),
+      if (since != null) 'since': since.toUtc().toIso8601String(),
       if (childId != null) 'child_id': childId,
       if (minSeverity != null && minSeverity > 0) 'min_severity': '$minSeverity',
     });

@@ -20,6 +20,7 @@ class HelpHistoryScreen extends StatefulWidget {
 
 class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
   HelpHistory? _all;
+  bool _truncated = false;
   String? _error;
   String? _childId;
   final _busy = <String>{};
@@ -50,8 +51,13 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
     setState(() => _error = null);
     try {
       // 90 days of check-ins can exceed the server's default page of 100.
-      final list = await ApiService.listCheckins(days: 90, limit: 500);
-      if (mounted) setState(() => _all = HelpHistory.from(list));
+      final list = await ApiService.listCheckins(days: 90, limit: HelpHistory.fetchLimit);
+      if (mounted) {
+        setState(() {
+          _all = HelpHistory.from(list);
+          _truncated = HelpHistory.isTruncated(list.length);
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
@@ -247,7 +253,11 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
         Padding(
           padding: const EdgeInsets.all(Space.lg),
           child: Text(
-            'The last 90 days. A note is only what your child chose to write.',
+            (_truncated
+                    ? 'Older help requests are not shown: only the latest '
+                        '${HelpHistory.fetchLimit} check-ins of the last 90 days were loaded. '
+                    : 'The last 90 days. ') +
+                'A note is only what your child chose to write.',
             textAlign: TextAlign.center,
             style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
           ),

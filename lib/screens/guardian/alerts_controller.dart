@@ -184,10 +184,32 @@ class WeeklyStats {
 
 /// Holds the guardian's alerts, paging, filters and optimistic actions.
 /// Shared by the dashboard and the alerts list so both stay in sync.
+/// Same shape as ApiService.getAlerts (injectable for tests).
+typedef AlertFetcher = Future<AlertPage> Function(
+    {int limit, DateTime? before, DateTime? since});
+
+Future<AlertPage> _apiFetch({int limit = 50, DateTime? before, DateTime? since}) =>
+    ApiService.getAlerts(limit: limit, before: before, since: since);
+
 class AlertsController extends ChangeNotifier {
+  AlertsController({AlertFetcher? fetch}) : _fetch = fetch ?? _apiFetch;
+
+  final AlertFetcher _fetch;
+
   static const pageSize = 50;
   static const _statsWindow = Duration(days: 14);
-  static const _maxAutoPages = 6;
+
+  /// The dashboard window (14 days) is loaded in pages of this size...
+  static const windowPageSize = 200;
+
+  /// ...up to this many alerts, a safety cap so a flood can't freeze the app.
+  static const maxWindowAlerts = 2000;
+
+  bool _windowCapped = false;
+
+  /// The 14-day window had more alerts than [maxWindowAlerts]: the dashboard
+  /// and weekly numbers count only the newest ones.
+  bool get windowCapped => _windowCapped;
 
   final List<Alert> _alerts = [];
   bool _loading = false;
@@ -293,25 +315,36 @@ class AlertsController extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      var page = await ApiService.getAlerts(limit: pageSize);
-      final fresh = <Alert>[...page.items];
-      var pages = 1;
+      // Every alert of the last 14 days (the dashboard compares two weeks),
+      // newest first, in pages, up to a safety cap.
       final horizon = DateTime.now().subtract(_statsWindow);
-      while (page.hasMore &&
-          pages < _maxAutoPages &&
-          fresh.isNotEmpty &&
-          fresh.last.timestamp.isAfter(horizon)) {
-        page = await ApiService.getAlerts(limit: pageSize, before: fresh.last.timestamp);
-        final known = fresh.map((a) => a.id).toSet();
-        final added = page.items.where((a) => !known.contains(a.id)).toList();
-        if (added.isEmpty) break;
+      var page = await _fetch(limit: windowPageSize, since: horizon);
+      final fresh = <Alert>[...page.items];
+      final known = fresh.map((a) => a.id).toSet();
+      var capped = false;
+      while (page.hasMore && fresh.isNotEmpty && fresh.last.timestamp.isAfter(horizon)) {
+        if (fresh.length >= maxWindowAlerts) {
+          capped = true;
+          break;
+        }
+        page = await _fetch(limit: windowPageSize, since: horizon, before: fresh.last.timestamp);
+        final added = page.items.where((a) => known.add(a.id)).toList();
+        if (added.isEmpty) break; // the server ignored `before`
         fresh.addAll(added);
-        pages++;
       }
+      var more = true;
+      if (!capped && fresh.length < pageSize) {
+        // A quiet fortnight: also show some older alerts in the list.
+        final older = await _fetch(
+            limit: pageSize, before: fresh.isEmpty ? null : fresh.last.timestamp);
+        fresh.addAll(older.items.where((a) => known.add(a.id)));
+        more = older.hasMore;
+      }
+      _windowCapped = capped;
       _alerts
         ..clear()
         ..addAll(fresh);
-      _hasMore = page.hasMore;
+      _hasMore = more;
       _loadedOnce = true;
       _offlineSavedAt = null;
       OfflineCache.saveAlerts(fresh).ignore();
@@ -347,7 +380,7 @@ class AlertsController extends ChangeNotifier {
     _loadingMore = true;
     notifyListeners();
     try {
-      final page = await ApiService.getAlerts(limit: pageSize, before: _alerts.last.timestamp);
+      final page = await _fetch(limit: pageSize, before: _alerts.last.timestamp);
       final known = _alerts.map((a) => a.id).toSet();
       final added = page.items.where((a) => !known.contains(a.id)).toList();
       _alerts.addAll(added);
@@ -379,16 +412,33 @@ class AlertsController extends ChangeNotifier {
     for (final a in targets) {
       a.isRead = true;
     }
+    // The server has no bulk "read all": one request per alert, 4 at a time,
+    // with progress for the screen.
+    _bulkTotal = targets.length;
+    _bulkDone = 0;
     _changed();
     var ok = 0;
-    for (var i = 0; i < targets.length; i += 4) {
-      final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
-      ok += results.where((r) => r).length;
+    try {
+      for (var i = 0; i < targets.length; i += 4) {
+        final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
+        ok += results.where((r) => r).length;
+        _bulkDone += results.length;
+        notifyListeners();
+      }
+    } finally {
+      _bulkTotal = 0;
+      _bulkDone = 0;
     }
     _lastBulkRead = targets.where((a) => a.isRead).toList(growable: false);
-    if (ok < targets.length) _changed();
+    _changed();
     return ok;
   }
+
+  int _bulkTotal = 0;
+  int _bulkDone = 0;
+
+  /// 0..1 while "Mark all read" is running, else null.
+  double? get bulkProgress => _bulkTotal == 0 ? null : _bulkDone / _bulkTotal;
 
   /// Undo for the last [markAllRead]: those alerts become unread again (on
   /// the server too: status "new"). Returns how many were restored.

@@ -6,6 +6,13 @@ import '../models/family.dart';
 class HelpHistory {
   const HelpHistory(this.items);
 
+  /// Check-ins asked for at once (the server's maximum).
+  static const fetchLimit = 500;
+
+  /// The server returned a full page: older check-ins (and so maybe older
+  /// help requests) were not loaded.
+  static bool isTruncated(int fetched) => fetched >= fetchLimit;
+
   /// Newest first.
   final List<CheckIn> items;
 
