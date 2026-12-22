@@ -117,8 +117,13 @@ class _DashboardExtrasState extends State<DashboardExtras> {
   }
 
   void _onAlerts() {
+    // Only what this card shows from the alert list: whether a test alert
+    // arrived (setup checklist) and when a load finished. An alert being
+    // marked read must not rebuild the whole card.
+    var changed = false;
     if (!_testSeen && ctrl.hasTestAlert) {
       _testSeen = true;
+      changed = true;
       unawaited(SharedPreferences.getInstance().then((p) => p.setBool(_kTestSeen, true)));
     }
     final finished = _wasLoading && !ctrl.loading;
@@ -126,6 +131,7 @@ class _DashboardExtrasState extends State<DashboardExtras> {
     if (finished && DateTime.now().difference(_loadedAt) > const Duration(minutes: 1)) {
       _loadSummary();
     }
+    if (!changed && !finished) return;
     // Not synchronously: the controller may notify while another route builds.
     scheduleMicrotask(() {
       if (mounted) setState(() {});
