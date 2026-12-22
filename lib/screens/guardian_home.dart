@@ -21,6 +21,7 @@ import 'guardian/offline_banner.dart';
 import 'guardian/protection_timeline_screen.dart';
 import 'guardian/dashboard_tab.dart';
 import 'guardian/reports_screen.dart';
+import 'guardian/weekly_summary_entry.dart';
 import 'settings_screen.dart';
 
 class GuardianHome extends StatefulWidget {
@@ -233,7 +234,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
-            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), const AppTogglesCard(), DashboardExtras(
+            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), const AppTogglesCard(), WeeklySummaryEntry(controller: _alerts, onOpenReports: (ServerFeatures.has(ServerFeatures.wellbeing) || ServerFeatures.has(ServerFeatures.insights)) ? _openReports : null), DashboardExtras(
               controller: _alerts,
               inviteCode: _inviteCode,
               linked: _linked,

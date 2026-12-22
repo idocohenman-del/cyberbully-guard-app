@@ -20,6 +20,7 @@ class ProtectionStatus {
     this.listenerLostAt,
     this.helpPending = false,
     this.helpQueuedAt,
+    this.helpNeedsApp = false,
   });
 
   final bool notificationAccess;
@@ -39,6 +40,10 @@ class ProtectionStatus {
   /// An "I need help" is waiting for the internet (sent automatically).
   final bool helpPending;
   final DateTime? helpQueuedAt;
+
+  /// The phone's key was refused for the pending help: the app sends it with
+  /// the child's own sign-in (ChildProtection.sendPendingHelp).
+  final bool helpNeedsApp;
 
   /// Access is on but Android isn't running the listener (needs a rebind).
   bool get listenerDown => notificationAccess && !listenerConnected;
@@ -72,6 +77,7 @@ class ProtectionStatus {
       listenerLostAt: ms(m['listenerLostAt']),
       helpPending: m['helpPending'] == true,
       helpQueuedAt: ms(m['helpQueuedAt']),
+      helpNeedsApp: m['helpNeedsApp'] == true,
     );
   }
 }
@@ -166,6 +172,13 @@ class ProtectionChannel {
   /// on this phone, or not Android).
   static Future<bool> queueHelp(String? note) async =>
       await _call<bool>('queueHelp', {'note': note}) ?? false;
+
+  /// The child's note of the pending help request (null = none / no note).
+  static Future<String?> pendingHelpNote() => _call<String>('pendingHelpNote');
+
+  /// The app sent (or gave up on) the pending help request itself.
+  static Future<void> helpFinished({required bool sent, int notified = 0}) =>
+      _call<void>('helpFinished', {'sent': sent, 'notified': notified});
 
   /// Ask Android to restart the message listener, and re-check its health.
   static Future<void> rebindListener() => _call<void>('rebindListener');

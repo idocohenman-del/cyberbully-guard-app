@@ -6,7 +6,9 @@ package com.cyberbullyguard.cyberbully_guard
  * unit-tested there (test/round5_logic_test.dart): keep the two in sync.
  */
 object HelpRetry {
-    enum class Action { DONE, RETRY, GIVE_UP }
+    /** NEEDS_APP: the phone's key was refused (401/403); the app sends it with the
+     *  child's own sign-in next time it opens. */
+    enum class Action { DONE, RETRY, GIVE_UP, NEEDS_APP }
 
     const val GIVE_UP_MS = 48L * 60 * 60 * 1000
     const val BASE_DELAY_MS = 15_000L
@@ -19,7 +21,8 @@ object HelpRetry {
         return when {
             code in 200..299 -> Action.DONE
             code == 408 || code == 429 || code >= 500 -> Action.RETRY
-            else -> Action.GIVE_UP // 400/401/403/404/422: this phone can't send it
+            code == 401 || code == 403 -> Action.NEEDS_APP
+            else -> Action.GIVE_UP // 400/404/422: this request can't be sent
         }
     }
 

@@ -10,6 +10,7 @@ import 'screens/guardian_home.dart';
 import 'screens/login_screen.dart';
 import 'screens/whats_new_sheet.dart';
 import 'services/api_service.dart';
+import 'services/child_protection.dart';
 import 'services/app_settings.dart';
 import 'services/protection_channel.dart';
 import 'services/server_features.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(_backgroundMessageHandler);
   ProtectionChannel.initialize();
+  ChildProtection.watchPendingHelp(); // a refused help request is sent with the child's sign-in
   await Future.wait([Session.load(), AppSettings.load()]);
   unawaited(ServerFeatures.load());
 

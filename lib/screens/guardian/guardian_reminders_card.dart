@@ -98,7 +98,7 @@ class _GuardianRemindersCardState extends State<GuardianRemindersCard> {
   static String _first(String name) => name.trim().isEmpty ? 'Your child' : name.trim().split(' ').first;
 
   void _open(Reminder r) {
-    if (r.kind == ReminderKind.protectionOff) {
+    if (r.kind == ReminderKind.protectionOff || r.kind == ReminderKind.listenerPaused) {
       Navigator.push(
           context,
           MaterialPageRoute(
@@ -148,6 +148,7 @@ class _GuardianRemindersCardState extends State<GuardianRemindersCard> {
                     ReminderKind.needsReply => Icons.forum_outlined,
                     ReminderKind.unanswered => Icons.hourglass_bottom,
                     ReminderKind.protectionOff => Icons.shield_outlined,
+                    ReminderKind.listenerPaused => Icons.pause_circle_outline,
                   },
                   color: r.kind == ReminderKind.helpRequest
                       ? context.severity.high

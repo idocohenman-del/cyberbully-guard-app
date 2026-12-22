@@ -22,6 +22,7 @@ object HelpQueue {
     private const val K_NOTE = "note"
     private const val K_AT = "queued_at"
     private const val K_ATTEMPT = "attempt"
+    private const val K_NEEDS_APP = "needs_app"
     private const val PATH = "/alerts/help"
 
     private val sending = AtomicBoolean(false)
@@ -32,6 +33,17 @@ object HelpQueue {
     fun isPending(ctx: Context): Boolean = p(ctx).getBoolean(K_PENDING, false)
     fun queuedAt(ctx: Context): Long = p(ctx).getLong(K_AT, 0L)
 
+    /** The phone's key was refused: the app must send it with the child's sign-in. */
+    fun needsApp(ctx: Context): Boolean = p(ctx).getBoolean(K_NEEDS_APP, false)
+
+    /** The child's own note of the pending request (for the app to send). */
+    fun note(ctx: Context): String? = p(ctx).getString(K_NOTE, null)
+
+    /** The app sent (or gave up on) the pending request itself. */
+    fun finishedByApp(ctx: Context, sent: Boolean, notified: Int) {
+        if (isPending(ctx)) finish(ctx.applicationContext, sent, notified)
+    }
+
     /** false = protection isn't set up on this phone (nothing to send with). */
     fun queue(ctx: Context, note: String?): Boolean {
         val app = ctx.applicationContext
@@ -41,6 +53,7 @@ object HelpQueue {
             .putString(K_NOTE, note?.trim()?.take(140)?.ifEmpty { null })
             .putLong(K_AT, System.currentTimeMillis())
             .putInt(K_ATTEMPT, 0)
+            .putBoolean(K_NEEDS_APP, false)
             .apply()
         schedule(app, 0L)
         send(app, null) // try right away; the job is the fallback
@@ -56,7 +69,7 @@ object HelpQueue {
     /** [done] (from the job): `true` = retry later. */
     fun send(ctx: Context, done: ((Boolean) -> Unit)?) {
         val app = ctx.applicationContext
-        if (!isPending(app)) {
+        if (!isPending(app) || needsApp(app)) { // needsApp: waits for the app to open
             done?.invoke(false)
             return
         }
@@ -103,6 +116,11 @@ object HelpQueue {
                 schedule(app, HelpRetry.delayMs(attempt))
             }
             HelpRetry.Action.GIVE_UP -> finish(app, sent = false, notified = 0)
+            HelpRetry.Action.NEEDS_APP -> {
+                p(app).edit().putBoolean(K_NEEDS_APP, true).apply()
+                Notices.helpNeedsApp(app)
+                NativeBridge.statusChanged()
+            }
         }
     }
 

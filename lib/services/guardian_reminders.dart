@@ -2,7 +2,7 @@ import '../models/family.dart';
 
 /// Things a guardian may want to follow up on, built from data the app
 /// already has. Pure Dart: unit-tested in test/round3_logic_test.dart.
-enum ReminderKind { helpRequest, needsReply, unanswered, protectionOff }
+enum ReminderKind { helpRequest, needsReply, unanswered, protectionOff, listenerPaused }
 
 class Reminder {
   const Reminder(this.kind, this.childId, this.childName, this.title, this.body, {this.at});
@@ -66,6 +66,20 @@ class GuardianReminders {
       List<(String, String, Protection)> children, Map<String, Duration?> since) {
     final out = <Reminder>[];
     for (final (id, name, p) in children) {
+      if (p.state == 'attention') {
+        // Server (night round 5): access is on but Android paused the listener.
+        final reason = p.reasons.where((r) => r.toLowerCase().contains('listener'));
+        if (reason.isNotEmpty) {
+          out.add(Reminder(
+            ReminderKind.listenerPaused,
+            id,
+            name,
+            'Protection is paused on $name\'s phone',
+            '${reason.first} Ask $name to open CyberBully Guard once.',
+          ));
+        }
+        continue;
+      }
       if (p.state != 'off' && p.state != 'silent') continue;
       final d = since[id];
       final how = d == null || d < const Duration(minutes: 1) ? '' : ' for ${_dur(d)}';
