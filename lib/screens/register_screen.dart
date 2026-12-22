@@ -93,6 +93,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         const SizedBox(height: Space.lg),
                       ],
+                      const FadeSlideIn(
+                        child: GradientHero(
+                          icon: Icons.person_add_alt_1_rounded,
+                          title: 'Create your account',
+                          subtitle: 'It takes about a minute. Your details stay private.',
+                        ),
+                      ),
+                      const SizedBox(height: Space.xl),
                       FadeSlideIn(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: Space.xs),
@@ -127,6 +135,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                      const SizedBox(height: Space.md),
+                      // What happens next for the chosen role (cross-fades).
+                      AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.medium),
+                        switchInCurve: Motion.curve,
+                        child: TonalBanner(
+                          key: ValueKey<bool>(isGuardian),
+                          icon: isGuardian ? Icons.shield_outlined : Icons.child_care,
+                          text: isGuardian
+                              ? 'Next you add your child and get an invite code to share with them.'
+                              : 'Your guardian adds you first. Then you join with their invite code.',
+                          color: isGuardian ? c.primaryContainer : context.brand.childContainer,
+                          onColor: isGuardian ? c.onPrimaryContainer : c.onSurface,
                         ),
                       ),
                       const SizedBox(height: Space.xl),

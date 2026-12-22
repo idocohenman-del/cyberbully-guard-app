@@ -99,6 +99,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   const AuthHeader(
                     title: 'CyberBully Guard',
                     subtitle: 'Helping families keep online chats kind',
+                    footer: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: Space.sm,
+                      runSpacing: Space.sm,
+                      children: [
+                        HeroPill(icon: Icons.notifications_active_outlined, label: 'Only hurtful messages'),
+                        HeroPill(icon: Icons.lock_outline, label: 'Private by design'),
+                        HeroPill(icon: Icons.family_restroom, label: 'Made for families'),
+                      ],
+                    ),
                   ),
                   Transform.translate(
                     offset: const Offset(0, -40),

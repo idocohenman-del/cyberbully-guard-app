@@ -765,8 +765,13 @@ class TonalBanner extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
         decoration: BoxDecoration(color: color, borderRadius: Radii.field),
         child: Row(
+          // Long (friendly) messages wrap; the icon stays by the first line.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: onColor, size: 20),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, color: onColor, size: 20),
+            ),
             const SizedBox(width: Space.md),
             Expanded(
               child: Text(text, style: context.text.bodyMedium?.copyWith(color: onColor)),
@@ -789,6 +794,7 @@ class AuthHeader extends StatelessWidget {
     this.icon = Icons.shield_rounded,
     this.overlap = 48,
     this.gradient,
+    this.footer,
   });
 
   final String title;
@@ -796,6 +802,9 @@ class AuthHeader extends StatelessWidget {
   final IconData icon;
   final double overlap;
   final Gradient? gradient;
+
+  /// Optional row under the subtitle (e.g. trust pills).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -841,6 +850,7 @@ class AuthHeader extends StatelessWidget {
                             ?.copyWith(color: Colors.white.withValues(alpha: 0.86)),
                       ),
                     ],
+                    if (footer != null) ...[const SizedBox(height: Space.lg), footer!],
                   ],
                 ),
               ),
