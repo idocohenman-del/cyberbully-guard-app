@@ -93,11 +93,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         const SizedBox(height: Space.lg),
                       ],
-                      const FadeSlideIn(
-                        child: GradientHero(
-                          icon: Icons.person_add_alt_1_rounded,
-                          title: 'Create your account',
-                          subtitle: 'It takes about a minute. Your details stay private.',
+                      FadeSlideIn(
+                        child: AnimatedSwitcher(
+                          duration: Motion.of(context, Motion.medium),
+                          child: GradientHero(
+                            key: ValueKey<bool>(isGuardian),
+                            icon: Icons.person_add_alt_1_rounded,
+                            title: 'Create your account',
+                            subtitle: 'It takes about a minute. Your details stay private.',
+                            // Indigo for guardians, calm teal for a child's phone.
+                            gradient: isGuardian
+                                ? context.brand.heroGradient
+                                : context.brand.calmGradient,
+                          ),
                         ),
                       ),
                       const SizedBox(height: Space.xl),
@@ -130,6 +138,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   title: 'Child',
                                   subtitle: 'This phone is protected',
                                   icon: Icons.child_care,
+                                  forChild: true,
                                   onTap: () => setState(() => _role = 'child'),
                                 ),
                               ),
@@ -286,6 +295,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       const SizedBox(height: Space.xl),
                       FilledButton(
+                        style: isGuardian
+                            ? null
+                            : FilledButton.styleFrom(backgroundColor: context.brand.child),
                         onPressed: _loading
                             ? null
                             : () {
@@ -422,8 +434,11 @@ class _RoleCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.onTap,
+    this.forChild = false,
   });
 
+  /// The child card uses the calm teal of the child side of the app.
+  final bool forChild;
   final bool selected;
   final String title;
   final String subtitle;
@@ -433,6 +448,8 @@ class _RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final accent = forChild ? context.brand.child : c.primary;
+    final container = forChild ? context.brand.childContainer : c.primaryContainer;
     return Semantics(
       button: true,
       selected: selected,
@@ -452,9 +469,9 @@ class _RoleCard extends StatelessWidget {
               curve: Motion.curve,
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.lg),
               decoration: BoxDecoration(
-                color: selected ? c.primaryContainer : c.surfaceContainerLow,
+                color: selected ? container : c.surfaceContainerLow,
                 border: Border.all(
-                  color: selected ? c.primary : c.outlineVariant,
+                  color: selected ? accent : c.outlineVariant,
                   width: selected ? 2 : 1,
                 ),
                 borderRadius: Radii.card,
@@ -468,7 +485,7 @@ class _RoleCard extends StatelessWidget {
                     children: [
                       IconBadge(
                         icon,
-                        color: selected ? c.primary : c.onSurfaceVariant,
+                        color: selected ? accent : c.onSurfaceVariant,
                         size: 44,
                       ),
                       const SizedBox(height: Space.md),
@@ -486,7 +503,7 @@ class _RoleCard extends StatelessWidget {
                       scale: selected ? 1 : 0,
                       duration: Motion.of(context, Motion.medium),
                       curve: Curves.easeOutBack,
-                      child: Icon(Icons.check_circle_rounded, color: c.primary, size: 22),
+                      child: Icon(Icons.check_circle_rounded, color: accent, size: 22),
                     ),
                   ),
                 ],
