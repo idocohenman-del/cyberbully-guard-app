@@ -10,6 +10,7 @@ import '../models/family.dart';
 import '../models/summary.dart';
 import '../models/test_alert.dart';
 import 'child_protection.dart';
+import 'network_errors.dart';
 import 'retry_policy.dart';
 import 'server_features.dart';
 import 'session.dart';
@@ -62,6 +63,7 @@ class ApiService {
   }) async {
     final uri = Uri.parse('$kBaseUrl$path').replace(
         queryParameters: (query == null || query.isEmpty) ? null : query);
+    final sentToken = token ?? Session.token;
     final res = await _transport(method, uri, _headers(auth: auth, token: token), body);
 
     dynamic data;
@@ -81,6 +83,12 @@ class ApiService {
     // An explicit token (the child phone's device token) failing is not the
     // UI session failing: report it, don't sign the user out.
     if (auth && token == null && authFailed && sessionOn401) {
+      // Another request refreshed the session while this one was in flight:
+      // the 401 is for the old access token. Retry once with the new one
+      // instead of rotating the refresh token a second time.
+      if (!retried && Session.token != null && Session.token != sentToken) {
+        return _send(method, path, body: body, query: query, auth: auth, retried: true);
+      }
       if (!retried && Session.refreshToken != null) {
         final ok = await _refreshSession();
         if (ok == true) {
@@ -146,25 +154,28 @@ class ApiService {
           'The server is taking a while to respond. It may be waking up, so try again in a moment.',
           kind: ApiErrorKind.network,
         );
-      } on SocketException {
+      } on SocketException catch (e) {
         if (_retry.shouldRetryNetwork(method, attempt)) {
           await Future<void>.delayed(_retry.delay(attempt));
           attempt++;
           continue;
         }
-        throw const ApiException('No connection. Check your internet and try again.',
-            kind: ApiErrorKind.network);
-      } on http.ClientException {
+        throw _networkError(e.toString());
+      } on HandshakeException catch (e) {
+        throw _networkError('handshake: $e');
+      } on http.ClientException catch (e) {
         if (_retry.shouldRetryNetwork(method, attempt)) {
           await Future<void>.delayed(_retry.delay(attempt));
           attempt++;
           continue;
         }
-        throw const ApiException('No connection. Check your internet and try again.',
-            kind: ApiErrorKind.network);
+        throw _networkError(e.message);
       }
     }
   }
+
+  static ApiException _networkError(String raw) =>
+      ApiException(networkMessage(classifyNetworkError(raw)), kind: ApiErrorKind.network);
 
   // ── Session refresh (rotating refresh tokens) ──────────────────────────────
 
@@ -321,6 +332,10 @@ class ApiService {
 
   static Future<void> markAlertRead(String alertId) =>
       _send('PUT', '/alerts/$alertId/read');
+
+  /// Back to unread (Undo after "Mark all read"): the server's status "new".
+  static Future<void> markAlertUnread(String alertId) =>
+      _send('PUT', '/alerts/$alertId/status', body: {'status': 'new'});
 
   /// Deletes the alert and the stored message.
   static Future<void> deleteAlert(String alertId) => _send('DELETE', '/alerts/$alertId');

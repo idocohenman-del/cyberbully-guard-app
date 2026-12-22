@@ -86,6 +86,10 @@ class Alert {
   /// badge and leaves them out of its own counts.
   final bool isTest;
 
+  /// Restored from the offline copy on this phone (see OfflineCache): the
+  /// message text is not in that copy.
+  bool cached = false;
+
   String get primaryCategory => categories.isEmpty ? 'bullying' : categories.first;
 
   factory Alert.fromJson(Map<String, dynamic> j) {
@@ -120,6 +124,34 @@ class Alert {
       isTest: j['is_test'] == true || (j['categories'] is List && (j['categories'] as List).contains('test')),
     );
   }
+
+  /// Shown instead of the message for alerts restored offline.
+  static const offlineText = 'Connect to the internet to see this message.';
+
+  /// What the offline copy keeps: everything needed for lists and counts,
+  /// never the message text, scores or the guardian's note.
+  Map<String, dynamic> toCacheJson() => {
+        'id': id,
+        'child_id': childId,
+        'child_first_name': childName,
+        'source_app': sourceApp,
+        if (sender != null) 'sender': sender,
+        'prob_bully': probBully,
+        'categories': categories,
+        'severity': severity.level,
+        'repeated': repeated,
+        'timestamp': timestamp.toUtc().toIso8601String(),
+        'is_read': isRead,
+        'status': switch (status) {
+          AlertStatus.resolved => 'resolved',
+          AlertStatus.falsePositive => 'false_positive',
+          AlertStatus.open => isRead ? 'seen' : 'new',
+        },
+        if (isTest) 'is_test': true,
+      };
+
+  factory Alert.fromCacheJson(Map<String, dynamic> j) =>
+      Alert.fromJson({...j, 'message_text': offlineText})..cached = true;
 
   static DateTime _parseTime(String? raw) {
     if (raw == null) return DateTime.fromMillisecondsSinceEpoch(0);
