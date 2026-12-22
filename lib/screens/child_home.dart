@@ -370,6 +370,22 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
               ),
             ),
           ),
+          AnimatedSize(
+            duration: Motion.of(context, Motion.medium),
+            curve: Motion.curve,
+            child: s.helpPending
+                ? Padding(
+                    padding: const EdgeInsets.only(top: Space.lg),
+                    child: Center(
+                      child: _PendingPill(
+                        text: s.helpQueuedAt == null
+                            ? 'Help request waiting to send'
+                            : 'Help request waiting to send · ${relativeTime(s.helpQueuedAt!)}',
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
           const SizedBox(height: Space.xl),
           if (s.authExpired)
             FilledButton(
@@ -484,6 +500,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       builder: (_) => const _HelpSheet(),
     );
     if (notified == null || !mounted) return;
+    if (notified == _kHelpQueued) {
+      showSnack(context, 'Saved. It will send as soon as you\'re online.');
+      await _refreshStatus(); // shows the "waiting to send" pill
+      return;
+    }
     if (notified > 0) {
       showSnack(context, 'Your guardian has been told. You did the right thing.');
     } else {
@@ -668,6 +689,9 @@ class _KindNote extends StatelessWidget {
   }
 }
 
+/// _HelpSheet result: no connection, the request was queued on the phone.
+const int _kHelpQueued = -1;
+
 class _HelpSheet extends StatefulWidget {
   const _HelpSheet();
 
@@ -695,7 +719,13 @@ class _HelpSheetState extends State<_HelpSheet> {
       final notified = await ApiService.sendHelpRequest(note: _note.text);
       if (mounted) Navigator.pop(context, notified);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted) return;
+      if (e.message == ApiService.helpQueuedMessage) {
+        // Offline: the phone keeps it and sends it later. Not an error.
+        Navigator.pop(context, _kHelpQueued);
+        return;
+      }
+      setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -809,6 +839,41 @@ class _CheckInCard extends StatelessWidget {
                   label: const Text('I need help'),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Calm pill: an "I need help" is saved on the phone and will be sent when
+/// the internet is back (native status helpPending).
+class _PendingPill extends StatelessWidget {
+  const _PendingPill({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+        decoration: BoxDecoration(
+          color: brand.accentContainer,
+          borderRadius: Radii.chip,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, size: 18, color: context.readable(brand.accent)),
+            const SizedBox(width: Space.sm),
+            Flexible(
+              child: Text(
+                text,
+                style: context.text.labelLarge?.copyWith(color: context.readable(brand.accent)),
+              ),
             ),
           ],
         ),
