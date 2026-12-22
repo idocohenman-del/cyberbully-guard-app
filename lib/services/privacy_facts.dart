@@ -33,8 +33,8 @@ class PrivacyFacts {
           'stored only as bcrypt hashes, and sign-in and phone keys only as hashes.',
     ]),
     PrivacySection('Notifications', [
-      'Notifications never contain message text, and on a locked screen they show only '
-          '"CyberBully Guard".',
+      'Notifications never contain message text. On a locked screen, alert notifications '
+          'show only "CyberBully Guard".',
       'Notifications are delivered by Google Firebase Cloud Messaging. There are no ads and no '
           'analytics or tracking services.',
     ]),
