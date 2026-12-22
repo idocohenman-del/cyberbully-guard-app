@@ -112,6 +112,8 @@ void main() {
   testWidgets('join shows a child-friendly hint for a short code', (tester) async {
     await _pump(tester, Scaffold(body: JoinFamilyView(onJoined: (_) async {})));
     await tester.enterText(find.byType(TextField), 'ab1');
+    await tester.ensureVisible(find.text('Connect').last);
+    await tester.pump();
     await tester.tap(find.text('Connect').last);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('too short'), findsOneWidget);
