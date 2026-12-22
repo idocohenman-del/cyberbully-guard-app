@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/native_actions.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import 'safety_tips_screen.dart';
 
 /// Calm, generic support for the child. No tracking, nothing sent anywhere:
 /// the "Call" buttons only open the phone's dialer with the number filled in.
@@ -160,6 +161,7 @@ class SupportScreen extends StatelessWidget {
                 ),
               ),
             ),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.shield_outlined, color: brand.child), title: const Text('How to block and report in each app'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SafetyTipsScreen()))),
             const SizedBox(height: Space.lg),
             Text(
               'This page sends nothing. Calls are made from your own phone app.',
