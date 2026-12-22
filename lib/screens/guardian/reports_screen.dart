@@ -81,9 +81,13 @@ class _Filters extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           SegmentedButton<int>(
+            showSelectedIcon: false,
             segments: [for (final d in dayOptions) ButtonSegment(value: d, label: Text('$d days'))],
             selected: {days},
-            onSelectionChanged: (v) => onDays(v.first),
+            onSelectionChanged: (v) {
+              selectFeedback();
+              onDays(v.first);
+            },
           ),
           if (children.length > 1)
             DropdownButton<String?>(
@@ -141,9 +145,12 @@ class _WellbeingViewState extends State<_WellbeingView> with AutomaticKeepAliveC
   Widget build(BuildContext context) {
     super.build(context);
     final r = _report;
-    if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (r == null) return const LoadingView();
-    return RefreshIndicator(
+    if (_error != null) {
+      return StateSwitcher(
+          stateKey: 'error', child: ErrorView(message: _error!, onRetry: _load));
+    }
+    if (r == null) return const StateSwitcher(stateKey: 'loading', child: LoadingView());
+    return StateSwitcher(stateKey: 'content', child: RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.only(bottom: Space.xxl),
@@ -175,10 +182,14 @@ class _WellbeingViewState extends State<_WellbeingView> with AutomaticKeepAliveC
               height: 300,
               child: MessageView(icon: Icons.people_outline, title: 'No children linked yet'),
             ),
-          for (final ch in r.children) _ChildReportCard(report: ch, days: r.days),
+          for (var i = 0; i < r.children.length; i++)
+            FadeSlideIn(
+              index: i,
+              child: _ChildReportCard(report: r.children[i], days: r.days),
+            ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -209,25 +220,33 @@ class _ChildReportCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: context.brand.childContainer,
-                    child: Text(r.firstName.isEmpty ? '?' : r.firstName[0].toUpperCase(),
-                        style: TextStyle(color: context.brand.child, fontWeight: FontWeight.w700)),
-                  ),
+                  InitialAvatar(r.firstName, radius: 22),
                   const SizedBox(width: Space.md),
                   Expanded(child: Text(r.firstName, style: context.text.titleMedium)),
-                  Text('${r.alertsTotal}', style: context.text.headlineSmall),
+                  AnimatedCount(r.alertsTotal,
+                      style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(width: Space.xs),
                   Text(r.alertsTotal == 1 ? 'alert' : 'alerts', style: context.text.bodySmall),
                 ],
               ),
               const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  Icon(trendIcon, size: 18, color: trendColor),
-                  const SizedBox(width: Space.xs),
-                  Text(trendText, style: context.text.labelLarge?.copyWith(color: trendColor)),
-                ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs + 1),
+                decoration: BoxDecoration(
+                  color: trendColor.withValues(alpha: context.isDark ? 0.18 : 0.10),
+                  borderRadius: Radii.chip,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(trendIcon, size: 16, color: trendColor),
+                    const SizedBox(width: Space.xs),
+                    Flexible(
+                      child: Text(trendText,
+                          style: context.text.labelLarge?.copyWith(color: trendColor)),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: Space.md),
               for (final line in r.summary)
@@ -250,8 +269,15 @@ class _ChildReportCard extends StatelessWidget {
                               margin: const EdgeInsets.symmetric(horizontal: 1.5),
                               height: d.alerts == 0 ? 2.0 : 6 + 50 * d.alerts / maxDay,
                               decoration: BoxDecoration(
-                                color: d.alerts == 0 ? c.outlineVariant : c.primary,
-                                borderRadius: BorderRadius.circular(3),
+                                color: d.alerts == 0 ? c.surfaceContainerHighest : null,
+                                gradient: d.alerts == 0
+                                    ? null
+                                    : LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [context.brand.heroEnd, c.primary],
+                                      ),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           ),
@@ -267,7 +293,31 @@ class _ChildReportCard extends StatelessWidget {
                   runSpacing: Space.xs,
                   children: [
                     for (final e in (r.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
-                      Chip(label: Text('${categoryName(e.key)} · ${e.value}'), visualDensity: VisualDensity.compact),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: CategoryStyle.background(e.key, Theme.of(context).brightness),
+                          borderRadius: Radii.chip,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(CategoryStyle.icon(e.key),
+                                size: 14,
+                                color: CategoryStyle.foreground(e.key, Theme.of(context).brightness)),
+                            const SizedBox(width: Space.xs),
+                            Flexible(
+                              child: Text(
+                                '${categoryName(e.key)} · ${e.value}',
+                                style: context.text.labelMedium?.copyWith(
+                                  color: CategoryStyle.foreground(
+                                      e.key, Theme.of(context).brightness),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -304,14 +354,21 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
-        const SizedBox(width: Space.xs),
-        Text('$label: ', style: context.text.bodySmall),
-        Text(value, style: context.text.labelLarge),
-      ],
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs + 2, Space.md, Space.xs + 2),
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainer,
+        borderRadius: Radii.field,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: context.colors.primary),
+          const SizedBox(width: Space.xs + 2),
+          Flexible(child: Text('$label: ', style: context.text.bodySmall)),
+          Text(value, style: context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+        ],
+      ),
     );
   }
 }
@@ -355,13 +412,16 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
   Widget build(BuildContext context) {
     super.build(context);
     final d = _data;
-    if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (d == null) return const LoadingView();
+    if (_error != null) {
+      return StateSwitcher(
+          stateKey: 'error', child: ErrorView(message: _error!, onRetry: _load));
+    }
+    if (d == null) return const StateSwitcher(stateKey: 'loading', child: LoadingView());
     final c = context.colors;
     final maxBand = d.bands.fold<int>(0, (m, b) => b.alerts > m ? b.alerts : m);
     final maxHour = d.byHour.fold<int>(0, (m, h) => h > m ? h : m);
 
-    return RefreshIndicator(
+    return StateSwitcher(stateKey: 'content', child: RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.only(bottom: Space.xxl),
@@ -383,29 +443,36 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
           // ── What stands out ──────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
-            child: Card(
-              color: c.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(Space.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.lightbulb_outline, color: c.onPrimaryContainer),
-                        const SizedBox(width: Space.sm),
-                        Text('What stands out',
-                            style: context.text.titleMedium?.copyWith(color: c.onPrimaryContainer)),
-                      ],
-                    ),
-                    const SizedBox(height: Space.sm),
-                    for (final line in d.insights)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Space.xs),
-                        child: Text(line, style: context.text.bodyMedium?.copyWith(color: c.onPrimaryContainer)),
+            child: FadeSlideIn(
+              child: GradientHero(
+                icon: Icons.lightbulb_outline,
+                title: 'What stands out',
+                footer: d.insights.isEmpty
+                    ? null
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final line in d.insights)
+                            Padding(
+                              padding: const EdgeInsets.only(top: Space.xs),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 3, right: Space.sm),
+                                    child: Icon(Icons.star_outline,
+                                        size: 14, color: Colors.white),
+                                  ),
+                                  Expanded(
+                                    child: Text(line,
+                                        style: context.text.bodyMedium?.copyWith(
+                                            color: Colors.white.withValues(alpha: 0.92))),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -418,6 +485,7 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                   children: [
                     for (final a in d.apps.take(8))
                       ListTile(
+                        leading: IconBadge(Icons.apps, color: c.primary, size: 36),
                         title: Row(
                           children: [
                             Expanded(child: Text(a.app)),
@@ -534,7 +602,7 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
           ),
         ],
       ),
-    );
+    ));
   }
 
   static String _bandShort(String band) => switch (band) {
