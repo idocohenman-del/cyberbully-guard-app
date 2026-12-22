@@ -80,7 +80,8 @@ class _Filters extends StatelessWidget {
         runSpacing: Space.sm,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SegmentedButton<int>(
+          AdaptiveSegments(
+                child: SegmentedButton<int>(
             showSelectedIcon: false,
             segments: [for (final d in dayOptions) ButtonSegment(value: d, label: Text('$d days'))],
             selected: {days},
@@ -89,6 +90,7 @@ class _Filters extends StatelessWidget {
               onDays(v.first);
             },
           ),
+              ),
           if (children.length > 1)
             DropdownButton<String?>(
               value: childId,

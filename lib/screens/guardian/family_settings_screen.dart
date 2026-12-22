@@ -245,7 +245,8 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
         const SectionHeader('NOTIFICATIONS'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-          child: SegmentedButton<String>(
+          child: AdaptiveSegments(
+                child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'instant', icon: Icon(Icons.notifications_active_outlined), label: Text('Every alert')),
               ButtonSegment(value: 'urgent_only', icon: Icon(Icons.priority_high), label: Text('Urgent only')),
@@ -257,6 +258,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
               _set('push_mode', v.first);
             },
           ),
+              ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),

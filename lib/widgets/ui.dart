@@ -1158,3 +1158,21 @@ class EmptyArt extends StatelessWidget {
     );
   }
 }
+
+/// Wraps a SegmentedButton (or any fixed-width row of options) so that with
+/// large text it scrolls sideways instead of overflowing; at normal sizes it
+/// is left as is (full width).
+class AdaptiveSegments extends StatelessWidget {
+  const AdaptiveSegments({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(10) > 12.5;
+    if (!large) return child;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: child,
+    );
+  }
+}

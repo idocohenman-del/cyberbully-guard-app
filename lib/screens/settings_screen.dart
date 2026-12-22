@@ -143,7 +143,8 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: Space.lg),
               child: ValueListenableBuilder<ThemeMode>(
                 valueListenable: AppSettings.themeMode,
-                builder: (_, mode, __) => SegmentedButton<ThemeMode>(
+                builder: (_, mode, __) => AdaptiveSegments(
+                child: SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
                   style: ButtonStyle(
                     minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
@@ -171,6 +172,7 @@ class SettingsScreen extends StatelessWidget {
                     AppSettings.setThemeMode(s.first);
                   },
                 ),
+              ),
               ),
             ),
           ),
