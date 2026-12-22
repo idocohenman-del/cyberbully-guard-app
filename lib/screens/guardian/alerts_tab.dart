@@ -313,18 +313,28 @@ class _FilterSheetState extends State<_FilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: Space.lg),
-        Text(title, style: context.text.titleSmall),
+        _SheetLabel(title),
         const SizedBox(height: Space.sm),
         Wrap(
           spacing: Space.sm,
           runSpacing: Space.sm,
           children: [
-            ChoiceChip(label: const Text('Any'), selected: selected == null, onSelected: (_) => onPick(null)),
+            ChoiceChip(
+              label: const Text('Any'),
+              selected: selected == null,
+              onSelected: (_) {
+                selectFeedback();
+                onPick(null);
+              },
+            ),
             for (final v in values)
               ChoiceChip(
                 label: Text(label(v), overflow: TextOverflow.ellipsis),
                 selected: v == selected,
-                onSelected: (on) => onPick(on ? v : null),
+                onSelected: (on) {
+                  selectFeedback();
+                  onPick(on ? v : null);
+                },
               ),
           ],
         ),
@@ -334,20 +344,29 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final count = f.activeCount - (f.query.trim().isEmpty ? 0 : 1);
+    final b = Theme.of(context).brightness;
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.sm),
+            child: Row(
+              children: [
+                IconBadge(Icons.tune_rounded, color: context.colors.primary),
+                const SizedBox(width: Space.md),
+                Expanded(child: Text('Filter alerts', style: context.text.titleLarge)),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: Space.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  IconBadge(Icons.tune_rounded, color: context.colors.primary),
-                  const SizedBox(width: Space.md),
-                  Expanded(child: Text('Filter alerts', style: context.text.titleLarge)),
-                ],
-              ),
               _choices<String>(
                 'Child',
                 widget.children.keys.toList(),
@@ -357,7 +376,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
               if (widget.categories.isNotEmpty) ...[
                 const SizedBox(height: Space.lg),
-                Text('Category', style: context.text.titleSmall),
+                const _SheetLabel('Category'),
                 const SizedBox(height: Space.sm),
                 Wrap(
                   spacing: Space.sm,
@@ -365,9 +384,14 @@ class _FilterSheetState extends State<_FilterSheet> {
                   children: [
                     for (final cat in widget.categories)
                       FilterChip(
+                        avatar: Icon(CategoryStyle.icon(cat),
+                            size: 16, color: CategoryStyle.foreground(cat, b)),
+                        showCheckmark: false,
                         label: Text(categoryName(cat)),
                         selected: f.categories.contains(cat),
+                        selectedColor: CategoryStyle.background(cat, b),
                         onSelected: (on) => setState(() {
+                          selectFeedback();
                           final next = {...f.categories};
                           on ? next.add(cat) : next.remove(cat);
                           f = f.copyWith(categories: next);
@@ -382,43 +406,76 @@ class _FilterSheetState extends State<_FilterSheet> {
                   (v) => setState(() => f = f.copyWith(app: v))),
               _choices<String>('Sender', widget.senders, f.sender, (s) => s,
                   (v) => setState(() => f = f.copyWith(sender: v))),
-              const SizedBox(height: Space.md),
+              const SizedBox(height: Space.lg),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                secondary: IconBadge(Icons.mark_email_unread_outlined,
+                    color: context.colors.primary, size: 36),
                 title: const Text('Unread only'),
                 value: f.unreadOnly,
                 onChanged: (v) => setState(() => f = f.copyWith(unreadOnly: v)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                secondary: IconBadge(Icons.task_alt, color: context.brand.success, size: 36),
                 title: const Text('Hide reviewed alerts'),
                 subtitle: const Text('Resolved or marked "not bullying"'),
                 value: f.hideReviewed,
                 onChanged: (v) => setState(() => f = f.copyWith(hideReviewed: v)),
               ),
-              const SizedBox(height: Space.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          Navigator.pop(context, AlertFilter(query: widget.initial.query)),
-                      child: const Text('Reset'),
-                    ),
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context, f),
-                      child: const Text('Apply'),
-                    ),
-                  ),
+                  const SizedBox(height: Space.md),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
+          // Actions stay visible while the options scroll.
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, Space.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      selectFeedback();
+                      Navigator.pop(context, AlertFilter(query: widget.initial.query));
+                    },
+                    child: const Text('Reset'),
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      tapFeedback();
+                      Navigator.pop(context, f);
+                    },
+                    child: Text(count > 0 ? 'Apply ($count)' : 'Apply'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _SheetLabel extends StatelessWidget {
+  const _SheetLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: context.text.labelLarge?.copyWith(
+            color: context.colors.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+          ),
+        ),
+      );
 }

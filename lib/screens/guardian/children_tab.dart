@@ -465,14 +465,22 @@ class _AddChildDialogState extends State<_AddChildDialog> {
               const SizedBox(height: Space.lg),
               TextFormField(
                 controller: _first,
-                decoration: const InputDecoration(labelText: 'First name'),
+                decoration: const InputDecoration(
+                  labelText: 'First name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
+                textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
                 validator: req,
               ),
               const SizedBox(height: Space.md),
               TextFormField(
                 controller: _last,
-                decoration: const InputDecoration(labelText: 'Last name'),
+                decoration: const InputDecoration(
+                  labelText: 'Last name',
+                  prefixIcon: Icon(Icons.people_outline),
+                ),
+                textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
                 validator: req,
               ),
@@ -484,7 +492,13 @@ class _AddChildDialogState extends State<_AddChildDialog> {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(12),
                 ],
-                decoration: const InputDecoration(labelText: "Child's ID number"),
+                decoration: const InputDecoration(
+                  labelText: "Child's ID number",
+                  prefixIcon: Icon(Icons.badge_outlined),
+                ),
+                onFieldSubmitted: (_) {
+                  if (!_saving) _save();
+                },
                 validator: (v) => (v == null || v.trim().length < 5) ? 'Enter the full ID' : null,
               ),
               if (_error != null) ...[
@@ -507,10 +521,21 @@ class _AddChildDialogState extends State<_AddChildDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Add'),
+          onPressed: _saving
+              ? null
+              : () {
+                  tapFeedback();
+                  _save();
+                },
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: _saving
+                ? const SizedBox.square(
+                    key: ValueKey('saving'),
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Add', key: ValueKey('idle')),
+          ),
         ),
       ],
     );
