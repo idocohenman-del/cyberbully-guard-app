@@ -92,15 +92,28 @@ class _Filters extends StatelessWidget {
           ),
               ),
           if (children.length > 1)
-            DropdownButton<String?>(
-              value: childId,
-              hint: const Text('All children'),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All children')),
-                for (final e in children.entries)
-                  DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: onChild,
+            // Bounded width + ellipsis: a long child name with large text
+            // must not push the dropdown off screen (it overflowed by 243 px
+            // at 1.8x). Full width when text is large, compact otherwise.
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(10) > 12.5 ? double.infinity : 220,
+              child: DropdownButton<String?>(
+                isExpanded: true,
+                value: childId,
+                hint: const Text('All children', maxLines: 1, overflow: TextOverflow.ellipsis),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('All children', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                  for (final e in children.entries)
+                    DropdownMenuItem<String?>(
+                      value: e.key,
+                      child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: onChild,
+              ),
             ),
         ],
       ),
