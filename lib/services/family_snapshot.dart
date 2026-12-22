@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'api_service.dart';
 import 'offline_cache.dart';
 import 'protection_history.dart';
@@ -37,6 +39,17 @@ class FamilySnapshot {
   static List<Map<String, dynamic>> _maps(Object? v) => v is List
       ? [for (final m in v.whereType<Map>()) m.cast<String, dynamic>()]
       : <Map<String, dynamic>>[];
+
+  /// True while the screen shows the start-up copy and fresh data is loading
+  /// (for an "Updating..." hint; the design decides how it looks).
+  static final updating = ValueNotifier<bool>(false);
+
+  /// The saved copy from the last successful load, or null. Used at start-up
+  /// so the Children tab paints before the network answers.
+  static Future<FamilySnapshot?> cached() async {
+    final c = await OfflineCache.loadFamily();
+    return c == null ? null : FamilySnapshot.fromJson(c.$1, cachedAt: c.$2);
+  }
 
   /// Creates the family if needed (idempotent), then reads members and
   /// registered children. Offline: the saved copy, else the error.
