@@ -169,7 +169,8 @@ class ChildProtection {
     if (ServerFeatures.has(ServerFeatures.childConfig)) {
       try {
         final cfg = await ApiService.childConfig(token: device);
-        apps = (cfg['monitored_apps'] as List?)?.whereType<String>().toList();
+        final m = cfg['monitored_apps'];
+        apps = m is List ? m.whereType<String>().toList() : null;
       } on ApiException {
         apps = null; // keep the native side's last known filter
       }
