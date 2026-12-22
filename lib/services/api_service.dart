@@ -365,6 +365,10 @@ class ApiService {
     ]);
   }
 
+  /// GET /health: {status, model_ready, model_source}. No sign-in needed.
+  static Future<Map<String, dynamic>> health() async =>
+      _asMap(await _send('GET', '/health', auth: false));
+
   /// Everything stored about this account (GET /auth/export, 5 per hour).
   static Future<Map<String, dynamic>> exportData() async =>
       _asMap(await _send('GET', '/auth/export'));

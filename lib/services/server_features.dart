@@ -42,7 +42,13 @@ class ServerFeatures {
   static const _kCacheAt = 'server_features_at_v2';
   static const _ttl = Duration(hours: 12);
 
+  static const _kVersion = 'server_version_v1';
+
   static Set<String> _routes = const {};
+  static String? _version;
+
+  /// The server's API version (OpenAPI info.version), once known.
+  static String? get serverVersion => _version;
   static bool _loaded = false;
 
   static bool has(String route) => _routes.contains(route);
@@ -55,6 +61,7 @@ class ServerFeatures {
     final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt < _ttl.inMilliseconds;
     final cached = prefs.getStringList(_kCache);
     if (cached != null) _routes = cached.toSet();
+    _version ??= prefs.getString(_kVersion);
     if (_loaded && fresh && !force) return;
     if (cached != null && fresh && !force) {
       _loaded = true;
@@ -77,6 +84,12 @@ class ServerFeatures {
       });
       _routes = routes;
       _loaded = true;
+      final info = spec['info'];
+      final v = info is Map ? info['version'] : null;
+      if (v is String && v.isNotEmpty) {
+        _version = v;
+        await prefs.setString(_kVersion, v);
+      }
       await prefs.setStringList(_kCache, routes.toList());
       await prefs.setInt(_kCacheAt, DateTime.now().millisecondsSinceEpoch);
     } catch (_) {
