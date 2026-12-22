@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'offline_cache.dart';
+import 'protection_channel.dart';
 
 /// Why the user is being sent back to the login screen.
 enum LogoutReason { userRequested, sessionExpired }
@@ -66,6 +67,11 @@ class Session {
     if (previous != null && previous != userId) {
       await p.remove(_kDeviceToken);
       await p.remove(_kDeviceId);
+      await p.remove(_kFamilyId);
+      // The previous account's protection must not keep running on this
+      // phone (e.g. a guardian signing in where a child's session had expired).
+      await ProtectionChannel.clear();
+      await OfflineCache.clearAll();
     }
     await p.setString(_kToken, token);
     await p.setString(_kRole, role);

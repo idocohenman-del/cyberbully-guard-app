@@ -96,7 +96,10 @@ class ApiService {
           return _send(method, path, body: body, query: query, auth: auth, retried: true);
         }
         if (ok == null) {
-          throw const ApiException('No connection. Check your internet and try again.',
+          // Stay signed in: the refresh itself couldn't reach the server.
+          throw const ApiException(
+              'Couldn\'t renew your sign-in right now (no connection, or the server is '
+              'starting). Try again in a moment.',
               kind: ApiErrorKind.network);
         }
       }
@@ -198,6 +201,12 @@ class ApiService {
           .post(Uri.parse('$kBaseUrl/auth/refresh'),
               headers: _headers(auth: false), body: jsonEncode({'refresh_token': rt}))
           .timeout(_timeout);
+      // Signed out, or signed in again (another account), while this was in
+      // flight: the answer belongs to a session that no longer exists. Never
+      // store it (that would resurrect a signed-out session).
+      if (Session.refreshToken != rt || Session.role == null) {
+        return Session.token != null && Session.refreshToken != null;
+      }
       if (res.statusCode == 401 || res.statusCode == 422) return false;
       if (res.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;

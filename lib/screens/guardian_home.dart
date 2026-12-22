@@ -12,11 +12,13 @@ import '../widgets/common.dart';
 import 'alert_detail_screen.dart';
 import 'guardian/alerts_controller.dart';
 import 'guardian/alerts_tab.dart';
+import 'guardian/app_toggles_card.dart';
 import 'guardian/checkins_screen.dart';
 import 'guardian/children_tab.dart';
 import 'guardian/dashboard_extras.dart';
 import 'guardian/guardian_reminders_card.dart';
 import 'guardian/offline_banner.dart';
+import 'guardian/protection_timeline_screen.dart';
 import 'guardian/dashboard_tab.dart';
 import 'guardian/reports_screen.dart';
 import 'settings_screen.dart';
@@ -70,7 +72,10 @@ class _GuardianHomeState extends State<GuardianHome>
     FirebaseMessaging.instance.requestPermission();
     _refreshAll();
     // A push arrived while the app is open: refresh instead of polling.
-    _fcmSub = FirebaseMessaging.onMessage.listen((_) => _alerts.refresh());
+    _fcmSub = FirebaseMessaging.onMessage.listen((m) {
+      _alerts.refresh();
+      if (protectionChildFromPush(m.data) != null) _loadFamily(); // phone health changed
+    });
     // Guardian tapped a push: open that alert (new servers send its id),
     // otherwise show the alert list.
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_openFromPush);
@@ -81,6 +86,15 @@ class _GuardianHomeState extends State<GuardianHome>
 
   Future<void> _openFromPush(RemoteMessage m) async {
     if (!mounted) return;
+    final child = protectionChildFromPush(m.data);
+    if (child != null) {
+      unawaited(_loadFamily());
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ProtectionTimelineScreen(childId: child, childName: _names[child])));
+      return;
+    }
     setState(() => _tab = 1);
     final refreshing = _alerts.refresh();
     final id = alertIdFromPush(m.data);
@@ -122,6 +136,7 @@ class _GuardianHomeState extends State<GuardianHome>
   }
 
   Future<void> _loadFamily() async {
+    if (!mounted) return;
     setState(() {
       _familyLoading = true;
       _familyError = null;
@@ -218,7 +233,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
-            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), DashboardExtras(
+            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), const AppTogglesCard(), DashboardExtras(
               controller: _alerts,
               inviteCode: _inviteCode,
               linked: _linked,
