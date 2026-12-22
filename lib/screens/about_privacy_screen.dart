@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/privacy_facts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'version_info_card.dart';
 
 /// "About & privacy": what the app collects, what is kept and for how long,
 /// and how to export or delete it. Static, works offline.
@@ -64,6 +65,7 @@ class AboutPrivacyScreen extends StatelessWidget {
               ),
               ),
             ],
+            const VersionInfoCard(),
           ],
         ),
       ),

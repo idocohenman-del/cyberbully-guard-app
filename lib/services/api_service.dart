@@ -27,7 +27,6 @@ class ApiException implements Exception {
 
   bool get isNetwork => kind == ApiErrorKind.network;
   bool get isAuth => kind == ApiErrorKind.auth;
-  bool get isUnsupported => kind == ApiErrorKind.unsupported;
 
   @override
   String toString() => message;
@@ -364,6 +363,10 @@ class ApiService {
         _send('DELETE', '/devices/me', token: device).then((_) => null, onError: (_) => null),
     ]);
   }
+
+  /// GET /health: {status, model_ready, model_source}. No sign-in needed.
+  static Future<Map<String, dynamic>> health() async =>
+      _asMap(await _send('GET', '/health', auth: false));
 
   /// Everything stored about this account (GET /auth/export, 5 per hour).
   static Future<Map<String, dynamic>> exportData() async =>

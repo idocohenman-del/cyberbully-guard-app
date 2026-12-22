@@ -58,9 +58,6 @@ class ProtectionStatus {
     queued: 0,
   );
 
-  /// Everything needed for protection is in place.
-  bool get isProtected => notificationAccess && configured && !authExpired && !notLinked;
-
   factory ProtectionStatus.fromMap(Map<dynamic, dynamic> m) {
     DateTime? ms(Object? v) =>
         (v is int && v > 0) ? DateTime.fromMillisecondsSinceEpoch(v) : null;

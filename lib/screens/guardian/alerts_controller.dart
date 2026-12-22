@@ -215,9 +215,6 @@ class AlertsController extends ChangeNotifier {
   DateTime? get offlineSavedAt => _offlineSavedAt;
   bool get showingCached => _offlineSavedAt != null;
 
-  /// The alerts the last "Mark all read" changed (for Undo).
-  bool get canUndoMarkAllRead => _lastBulkRead.isNotEmpty;
-
   /// Distinct values for the filter sheet, most frequent first.
   List<String> get apps => _distinct((a) => a.sourceApp);
   List<String> get senders => _distinct((a) => a.sender);
