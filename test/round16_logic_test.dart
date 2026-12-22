@@ -44,9 +44,9 @@ void main() {
       children: [],
       registered: [],
     ).toJson());
-    SharedPreferences.setMockInitialValues({
-      ...{'token': 't2', 'role': 'guardian', 'user_id': 'g2'},
-    });
+    expect(await FamilySnapshot.cached(), isNotNull); // g1 has it
+    // Same phone storage, another signed-in account: the copy is keyed per account.
+    await (await SharedPreferences.getInstance()).setString('user_id', 'g2');
     await Session.load();
     expect(await FamilySnapshot.cached(), isNull);
   });
