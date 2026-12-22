@@ -596,8 +596,20 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(fp ? 'Not bullying' : 'Mark as resolved', style: context.text.titleLarge),
-          const SizedBox(height: Space.xs),
+          Row(
+            children: [
+              IconBadge(
+                fp ? Icons.thumb_down_alt_outlined : Icons.task_alt,
+                color: fp ? context.colors.onSurfaceVariant : context.brand.success,
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Text(fp ? 'Not bullying' : 'Mark as resolved',
+                    style: context.text.titleLarge),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.md),
           Text(fp
               ? 'Thanks: false alarms help us see where the detection goes wrong.'
               : 'Good to hear it was handled.'),
@@ -624,7 +636,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           ),
           const SizedBox(height: Space.sm),
           FilledButton(
-            onPressed: () => Navigator.pop(context, _ReviewResult(_note.text, _share)),
+            onPressed: () {
+              tapFeedback();
+              Navigator.pop(context, _ReviewResult(_note.text, _share));
+            },
             child: Text(fp ? 'Mark as not bullying' : 'Mark resolved'),
           ),
         ],

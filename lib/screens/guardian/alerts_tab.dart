@@ -225,11 +225,11 @@ class _FilterBar extends StatelessWidget {
         (filter.severities.isEmpty ? 0 : 1) -
         (filter.unreadOnly ? 1 : 0);
 
-    return SizedBox(
-      height: 60,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+    // Sized by its content (not a fixed height) so large text never clips.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+      child: Row(
         children: [
           Padding(
             padding: const EdgeInsets.only(right: Space.sm),
