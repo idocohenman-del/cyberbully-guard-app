@@ -9,6 +9,7 @@ import '../services/server_features.dart';
 import '../services/session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'about_privacy_screen.dart';
 import 'account/export_screen.dart';
 import 'child/battery_setup_screen.dart';
 import 'guardian/devices_screen.dart';
@@ -270,6 +271,7 @@ class SettingsScreen extends StatelessWidget {
             index: i++,
             child: SettingsGroup(
               children: [
+                SettingsTile(icon: Icons.shield_outlined, color: c.secondary, title: 'About & privacy', subtitle: 'What is collected, kept and for how long', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPrivacyScreen()))),
                 SettingsTile(
                   icon: Icons.privacy_tip_outlined,
                   color: c.secondary,
