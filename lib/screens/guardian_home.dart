@@ -164,23 +164,28 @@ class _GuardianHomeState extends State<GuardianHome>
       _familyLoading = true;
       _familyError = null;
     });
+    // Online: create-if-needed + members + registered children (and saves an
+    // offline copy). Offline: that copy, so the app still opens. Started first,
+    // so the saved-copy read below runs alongside it.
+    var netDone = false;
+    final net = FamilySnapshot.loadResult().whenComplete(() => netDone = true);
     // First load of this app run: paint the Children tab from the saved copy
     // while the network answers (names, invite code, protection state only).
     if (_inviteCode == null) {
       final warm = await FamilySnapshot.cached();
-      if (warm != null && mounted && _inviteCode == null) {
+      if (warm != null && mounted && _inviteCode == null && !netDone) {
         FamilySnapshot.updating.value = true;
         setState(() => _applySnapshot(warm));
       }
     }
     try {
-      // Online: create-if-needed + members + registered children (and saves an
-      // offline copy). Offline: that copy, so the app still opens.
-      final snap = await FamilySnapshot.load();
+      final (snap, error) = await net;
       if (!mounted) return;
-      setState(() => _applySnapshot(snap));
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _familyError = e.message);
+      if (snap != null) {
+        setState(() => _applySnapshot(snap));
+      } else if (error != null) {
+        setState(() => _familyError = error.message);
+      }
     } finally {
       FamilySnapshot.updating.value = false;
       if (mounted) setState(() => _familyLoading = false);
