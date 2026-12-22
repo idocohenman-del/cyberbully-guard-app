@@ -35,21 +35,13 @@ class SupportScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(Space.lg),
           children: [
-            Container(
-              padding: const EdgeInsets.all(Space.lg),
-              decoration: BoxDecoration(color: brand.childContainer, borderRadius: Radii.card),
-              child: Row(
-                children: [
-                  Icon(Icons.favorite_outline, color: brand.child, size: 32),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Text(
-                      'Nobody deserves to be treated badly. If something online upset you, '
-                      'it\'s not your fault, and talking about it helps.',
-                      style: context.text.bodyLarge,
-                    ),
-                  ),
-                ],
+            FadeSlideIn(
+              child: GradientHero(
+                icon: Icons.favorite_rounded,
+                gradient: brand.calmGradient,
+                title: 'You\'re not alone',
+                subtitle: 'Nobody deserves to be treated badly. If something online upset you, '
+                    'it\'s not your fault, and talking about it helps.',
               ),
             ),
             if (onAskGuardian != null) ...[
@@ -60,6 +52,7 @@ class SupportScreen extends StatelessWidget {
                   minimumSize: const Size.fromHeight(52),
                 ),
                 onPressed: () {
+                  tapFeedback();
                   Navigator.pop(context);
                   onAskGuardian!();
                 },
@@ -68,25 +61,25 @@ class SupportScreen extends StatelessWidget {
               ),
             ],
             const SectionHeader('TALK TO SOMEONE YOU TRUST'),
-            const Card(
+            Card(
               child: Column(
                 children: [
                   ListTile(
-                    leading: Icon(Icons.family_restroom),
-                    title: Text('A parent or family member'),
-                    subtitle: Text('Someone at home you feel safe with.'),
+                    leading: IconBadge(Icons.family_restroom, color: brand.child),
+                    title: const Text('A parent or family member'),
+                    subtitle: const Text('Someone at home you feel safe with.'),
                   ),
-                  Divider(),
+                  const Divider(indent: 72),
                   ListTile(
-                    leading: Icon(Icons.school_outlined),
-                    title: Text('Your school counselor or a teacher'),
-                    subtitle: Text('They deal with this often and can help at school.'),
+                    leading: IconBadge(Icons.school_outlined, color: c.primary),
+                    title: const Text('Your school counselor or a teacher'),
+                    subtitle: const Text('They deal with this often and can help at school.'),
                   ),
-                  Divider(),
+                  const Divider(indent: 72),
                   ListTile(
-                    leading: Icon(Icons.groups_outlined),
-                    title: Text('A good friend'),
-                    subtitle: Text('Going together to an adult can make it easier.'),
+                    leading: IconBadge(Icons.groups_outlined, color: brand.accent),
+                    title: const Text('A good friend'),
+                    subtitle: const Text('Going together to an adult can make it easier.'),
                   ),
                 ],
               ),
@@ -96,15 +89,41 @@ class SupportScreen extends StatelessWidget {
               child: Column(
                 children: [
                   for (var i = 0; i < _lines.length; i++) ...[
-                    if (i > 0) const Divider(),
-                    ListTile(
-                      leading: Icon(_lines[i].icon, color: brand.child),
-                      title: Text('${_lines[i].name} · ${_lines[i].number}'),
-                      subtitle: Text(_lines[i].about),
-                      trailing: FilledButton.tonalIcon(
-                        onPressed: () => _call(context, _lines[i].number),
-                        icon: const Icon(Icons.call_outlined, size: 18),
-                        label: const Text('Call'),
+                    if (i > 0) const Divider(indent: 72),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
+                      child: Row(
+                        children: [
+                          IconBadge(_lines[i].icon, color: brand.child),
+                          const SizedBox(width: Space.lg),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${_lines[i].name} · ${_lines[i].number}',
+                                    style: context.text.titleSmall),
+                                const SizedBox(height: 2),
+                                Text(_lines[i].about,
+                                    style: context.text.bodySmall
+                                        ?.copyWith(color: c.onSurfaceVariant)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          IconButton.filled(
+                            tooltip: 'Call ${_lines[i].name}, ${_lines[i].number}',
+                            style: IconButton.styleFrom(
+                              backgroundColor: brand.child,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: () {
+                              tapFeedback();
+                              _call(context, _lines[i].number);
+                            },
+                            icon: const Icon(Icons.call_rounded),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -130,7 +149,7 @@ class SupportScreen extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.check, size: 18, color: brand.child),
+                            Icon(Icons.check_circle_outline_rounded, size: 18, color: brand.child),
                             const SizedBox(width: Space.sm),
                             Expanded(child: Text(tip, style: context.text.bodyMedium)),
                           ],
