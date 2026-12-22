@@ -97,7 +97,12 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
               ),
               if (widget.notice != null) ...[
                 const SizedBox(height: Space.lg),
-                _ProblemCard(problem: JoinProblem('You\'re not connected any more', widget.notice!)),
+                FadeSlideIn(
+                  child: _ProblemCard(
+                    problem: JoinProblem('You\'re not connected any more', widget.notice!),
+                    notice: true,
+                  ),
+                ),
               ],
               const SizedBox(height: Space.xl),
               FadeSlideIn(
@@ -233,39 +238,49 @@ class _GuardianSteps extends StatelessWidget {
   }
 }
 
+/// Error (red) or notice (calm, e.g. "family link ended") card. Same shape
+/// for both so the join screen reads as one design.
 class _ProblemCard extends StatelessWidget {
-  const _ProblemCard({required this.problem});
+  const _ProblemCard({required this.problem, this.notice = false});
   final JoinProblem problem;
+  final bool notice;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final brand = context.brand;
+    final bg = notice ? brand.accentContainer : c.errorContainer;
+    final fg = notice ? c.onSurface : c.onErrorContainer;
+    final tint = notice ? brand.accent : c.error;
     return Semantics(
       liveRegion: true,
-      child: Card(
-        color: c.errorContainer,
-        shape: RoundedRectangleBorder(borderRadius: Radii.card),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.lg),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, color: c.onErrorContainer),
-              const SizedBox(width: Space.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(problem.title,
-                        style: context.text.titleSmall?.copyWith(color: c.onErrorContainer)),
-                    const SizedBox(height: Space.xs),
-                    Text(problem.body,
-                        style: context.text.bodyMedium?.copyWith(color: c.onErrorContainer)),
-                  ],
-                ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: Radii.card,
+          border: Border.all(color: tint.withValues(alpha: 0.35)),
+        ),
+        padding: const EdgeInsets.all(Space.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconBadge(
+              notice ? Icons.link_off_rounded : Icons.info_outline,
+              color: tint,
+              size: 36,
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(problem.title, style: context.text.titleSmall?.copyWith(color: fg)),
+                  const SizedBox(height: Space.xs),
+                  Text(problem.body, style: context.text.bodyMedium?.copyWith(color: fg)),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
