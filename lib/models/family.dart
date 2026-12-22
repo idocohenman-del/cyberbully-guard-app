@@ -465,6 +465,7 @@ class ChildDevice {
     required this.lastHeartbeatAt,
     required this.appVersion,
     required this.protection,
+    this.androidSdk,
   });
 
   final String id;
@@ -477,6 +478,12 @@ class ChildDevice {
   final String? appVersion;
   final Protection protection;
 
+  /// Android API level from the phone's heartbeat (null = not reported).
+  final int? androidSdk;
+
+  /// "Android 14", or null when unknown.
+  String? get androidLabel => androidVersionLabel(androidSdk);
+
   factory ChildDevice.fromJson(Map<String, dynamic> j) => ChildDevice(
         id: _s(j['id']),
         childId: _s(j['child_id']),
@@ -485,7 +492,20 @@ class ChildDevice {
         paired: _b(j['paired'], true),
         createdAt: parseServerTime(j['created_at']),
         lastHeartbeatAt: parseServerTime(j['last_heartbeat_at']),
-        appVersion: j['app_version'] as String?,
+        appVersion: j['app_version'] is String ? j['app_version'] as String : null,
         protection: Protection.fromJson(j['protection']),
+        androidSdk: j['android_sdk'] is num ? (j['android_sdk'] as num).toInt() : null,
       );
+}
+
+/// Android API level -> marketing version ("Android 14"). Unknown levels
+/// show the level itself. null for null.
+String? androidVersionLabel(int? sdk) {
+  if (sdk == null || sdk <= 0) return null;
+  const names = {
+    21: '5.0', 22: '5.1', 23: '6', 24: '7.0', 25: '7.1', 26: '8.0', 27: '8.1', 28: '9',
+    29: '10', 30: '11', 31: '12', 32: '12L', 33: '13', 34: '14', 35: '15', 36: '16',
+  };
+  final n = names[sdk];
+  return n == null ? 'Android (API $sdk)' : 'Android $n';
 }
