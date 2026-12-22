@@ -41,8 +41,7 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
     final c = context.colors;
     final time = DateFormat('EEEE, MMM d · HH:mm').format(a.timestamp);
     Widget ok(String text) => ListTile(
-          dense: true,
-          leading: Icon(Icons.check_circle, color: context.severity.safe),
+          leading: IconBadge(Icons.check_rounded, color: context.severity.safe, size: 32),
           title: Text(text),
         );
     return Scaffold(
@@ -50,27 +49,13 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
       body: ListView(
         padding: const EdgeInsets.all(Space.lg),
         children: [
-          Container(
-            padding: const EdgeInsets.all(Space.lg),
-            decoration: BoxDecoration(color: context.brand.childContainer, borderRadius: Radii.card),
-            child: Row(
-              children: [
-                Icon(Icons.verified_user_rounded, size: 40, color: context.brand.child),
-                const SizedBox(width: Space.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const TestBadge(),
-                      const SizedBox(height: Space.sm),
-                      Text('${a.childName}\'s phone is connected',
-                          style: context.text.titleMedium),
-                      const SizedBox(height: Space.xs),
-                      Text(time, style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
+          FadeSlideIn(
+            child: GradientHero(
+              icon: Icons.verified_user_rounded,
+              gradient: context.brand.calmGradient,
+              title: '${a.childName}\'s phone is connected',
+              subtitle: time,
+              footer: const TestBadge(),
             ),
           ),
           const SizedBox(height: Space.lg),
@@ -80,13 +65,18 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
             style: context.text.bodyLarge,
           ),
           const SectionHeader('WHAT THIS CONFIRMS'),
-          Card(
-            child: Column(
-              children: [
-                ok('The child\'s phone can reach the server'),
-                ok('Your family link and the phone\'s protection key work'),
-                ok('Notifications reach this phone'),
-              ],
+          FadeSlideIn(
+            index: 1,
+            child: Card(
+              child: Column(
+                children: [
+                  ok('The child\'s phone can reach the server'),
+                  const Divider(indent: 64),
+                  ok('Your family link and the phone\'s protection key work'),
+                  const Divider(indent: 64),
+                  ok('Notifications reach this phone'),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Space.sm),
@@ -97,7 +87,12 @@ class _TestAlertDetailState extends State<TestAlertDetail> {
           ),
           const SizedBox(height: Space.xl),
           FilledButton.icon(
-            onPressed: _busy ? null : _remove,
+            onPressed: _busy
+                ? null
+                : () {
+                    tapFeedback();
+                    _remove();
+                  },
             icon: const Icon(Icons.done),
             label: const Text('Got it, remove test alert'),
           ),

@@ -91,7 +91,9 @@ class _SendersScreenState extends State<SendersScreen> {
             child: FutureBuilder<List<SenderStat>>(
               future: _future,
               builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) return const LoadingView();
+                if (snap.connectionState != ConnectionState.done) {
+                  return const StateSwitcher(stateKey: 'loading', child: LoadingView());
+                }
                 if (snap.hasError) {
                   final e = snap.error;
                   return ErrorView(
@@ -126,7 +128,11 @@ class _SendersScreenState extends State<SendersScreen> {
                                         ?.copyWith(color: context.colors.onSurfaceVariant),
                                   ),
                                 )
-                              : _SenderCard(s: list[i], showChild: widget.children.length > 1),
+                              : FadeSlideIn(
+                                  index: i,
+                                  child: _SenderCard(
+                                      s: list[i], showChild: widget.children.length > 1),
+                                ),
                         ),
                 );
               },
@@ -156,6 +162,13 @@ class _SenderCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                InitialAvatar(
+                  s.sender,
+                  radius: 20,
+                  color: context.severity.of(sev),
+                  background: context.severity.soft(sev),
+                ),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Text(s.sender,
                       style: context.text.titleMedium, overflow: TextOverflow.ellipsis),
