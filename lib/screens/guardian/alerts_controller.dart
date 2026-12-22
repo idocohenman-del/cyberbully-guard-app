@@ -14,6 +14,9 @@ class AlertFilter {
     this.childId,
     this.unreadOnly = false,
     this.hideReviewed = false,
+    this.categories = const {},
+    this.status,
+    this.query = '',
   });
 
   final Set<Severity> severities; // empty = all
@@ -23,13 +26,25 @@ class AlertFilter {
   final bool unreadOnly;
   final bool hideReviewed; // hide resolved / false positive
 
+  /// Any of these categories (empty = all).
+  final Set<String> categories;
+
+  /// Only this review state (null = any).
+  final AlertStatus? status;
+
+  /// Free text: message, sender, app, child name or category (case-insensitive).
+  final String query;
+
   bool get isEmpty =>
       severities.isEmpty &&
       app == null &&
       sender == null &&
       childId == null &&
       !unreadOnly &&
-      !hideReviewed;
+      !hideReviewed &&
+      categories.isEmpty &&
+      status == null &&
+      query.trim().isEmpty;
 
   int get activeCount =>
       (severities.isEmpty ? 0 : 1) +
@@ -37,7 +52,10 @@ class AlertFilter {
       (sender == null ? 0 : 1) +
       (childId == null ? 0 : 1) +
       (unreadOnly ? 1 : 0) +
-      (hideReviewed ? 1 : 0);
+      (hideReviewed ? 1 : 0) +
+      (categories.isEmpty ? 0 : 1) +
+      (status == null ? 0 : 1) +
+      (query.trim().isEmpty ? 0 : 1);
 
   bool matches(Alert a) =>
       (severities.isEmpty || severities.contains(a.severity)) &&
@@ -45,7 +63,21 @@ class AlertFilter {
       (sender == null || a.sender == sender) &&
       (childId == null || a.childId == childId) &&
       (!unreadOnly || !a.isRead) &&
-      (!hideReviewed || a.status == AlertStatus.open);
+      (!hideReviewed || a.status == AlertStatus.open) &&
+      (categories.isEmpty || a.categories.any(categories.contains)) &&
+      (status == null || a.status == status) &&
+      _matchesQuery(a);
+
+  bool _matchesQuery(Alert a) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    bool has(String? v) => v != null && v.toLowerCase().contains(q);
+    return has(a.messageText) ||
+        has(a.sender) ||
+        has(a.sourceApp) ||
+        has(a.childName) ||
+        a.categories.any((c) => has(c) || has(categoryName(c)));
+  }
 
   // Sentinel lets copyWith set nullable fields back to null.
   static const _keep = Object();
@@ -57,6 +89,9 @@ class AlertFilter {
     Object? childId = _keep,
     bool? unreadOnly,
     bool? hideReviewed,
+    Set<String>? categories,
+    Object? status = _keep,
+    String? query,
   }) =>
       AlertFilter(
         severities: severities ?? this.severities,
@@ -65,6 +100,9 @@ class AlertFilter {
         childId: identical(childId, _keep) ? this.childId : childId as String?,
         unreadOnly: unreadOnly ?? this.unreadOnly,
         hideReviewed: hideReviewed ?? this.hideReviewed,
+        categories: categories ?? this.categories,
+        status: identical(status, _keep) ? this.status : status as AlertStatus?,
+        query: query ?? this.query,
       );
 }
 
@@ -174,6 +212,24 @@ class AlertsController extends ChangeNotifier {
   List<String> get apps => _distinct((a) => a.sourceApp);
   List<String> get senders => _distinct((a) => a.sender);
 
+  /// Categories seen in the loaded alerts, most frequent first.
+  List<String> get categories {
+    final counts = <String, int>{};
+    for (final a in _alerts) {
+      for (final c in a.categories) {
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+    }
+    final list = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in list) e.key];
+  }
+
+  /// Unread alerts in the current (filtered) view.
+  int get visibleUnread => _alerts.where((a) => !a.isRead && _filter.matches(a)).length;
+
+  /// Whether any test alert ("Test protection") has arrived.
+  bool get hasTestAlert => _alerts.any((a) => a.isTest);
+
   List<String> _distinct(String? Function(Alert) key) {
     final counts = <String, int>{};
     for (final a in _alerts) {
@@ -256,6 +312,35 @@ class AlertsController extends ChangeNotifier {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  /// Marks every unread alert in the current view as read (optimistic, four
+  /// requests at a time). Returns how many the server accepted; the others
+  /// go back to unread.
+  Future<int> markAllRead() async {
+    final targets = visible.where((a) => !a.isRead).toList();
+    if (targets.isEmpty) return 0;
+    for (final a in targets) {
+      a.isRead = true;
+    }
+    _changed();
+    var ok = 0;
+    for (var i = 0; i < targets.length; i += 4) {
+      final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
+      ok += results.where((r) => r).length;
+    }
+    if (ok < targets.length) _changed();
+    return ok;
+  }
+
+  Future<bool> _markOne(Alert a) async {
+    try {
+      await ApiService.markAlertRead(a.id);
+      return true;
+    } on ApiException {
+      a.isRead = false;
+      return false;
+    }
   }
 
   Future<void> markRead(Alert a) async {

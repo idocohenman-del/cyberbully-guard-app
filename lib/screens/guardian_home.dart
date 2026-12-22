@@ -12,6 +12,7 @@ import 'guardian/alerts_controller.dart';
 import 'guardian/alerts_tab.dart';
 import 'guardian/checkins_screen.dart';
 import 'guardian/children_tab.dart';
+import 'guardian/dashboard_extras.dart';
 import 'guardian/dashboard_tab.dart';
 import 'guardian/reports_screen.dart';
 import 'settings_screen.dart';
@@ -204,6 +205,17 @@ class _GuardianHomeState extends State<GuardianHome>
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
+            header: DashboardExtras(
+              controller: _alerts,
+              inviteCode: _inviteCode,
+              linked: _linked,
+              registeredCount: _registered.length,
+              familyLoading: _familyLoading,
+              onAddChild: _addChild,
+              onShowChildren: () => _selectTab(2),
+              onOpenReports: ServerFeatures.has(ServerFeatures.wellbeing) ? _openReports : null,
+              names: _names,
+            ),
           ),
           ),
           HeroMode(

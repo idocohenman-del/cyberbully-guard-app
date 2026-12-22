@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import 'guardian/alert_tile.dart';
 import 'guardian/alerts_controller.dart';
 import 'guardian/coach_screen.dart';
+import 'guardian/test_alert_detail.dart';
 
 class AlertDetailScreen extends StatefulWidget {
   const AlertDetailScreen({super.key, required this.alert, required this.controller});
@@ -32,7 +33,9 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     super.initState();
     // Opening an alert counts as reading it.
     widget.controller.markRead(a).catchError((_) {});
-    if (ServerFeatures.has(ServerFeatures.explain)) _explain = ApiService.explainAlert(a.id);
+    if (!a.isTest && ServerFeatures.has(ServerFeatures.explain)) {
+      _explain = ApiService.explainAlert(a.id);
+    }
   }
 
   /// Resolved / not bullying: ask for an optional note and, explicitly, whether
@@ -106,6 +109,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (a.isTest) return TestAlertDetail(alert: a, controller: widget.controller);
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) => _build(context),

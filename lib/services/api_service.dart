@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/alert.dart';
 import '../models/family.dart';
+import '../models/summary.dart';
 import '../models/test_alert.dart';
 import 'child_protection.dart';
 import 'retry_policy.dart';
@@ -362,6 +363,21 @@ class ApiService {
   /// Same summary the daily push sends, for an in-app card.
   static Future<Map<String, dynamic>> digest({int hours = 24}) async =>
       await _send('GET', '/alerts/digest', query: {'hours': '$hours'}) as Map<String, dynamic>;
+
+  /// [digest] as a model (the dashboard's "Today" card).
+  static Future<Digest> digestSummary({int hours = 24}) async =>
+      Digest.fromJson(await digest(hours: hours));
+
+  /// Who keeps sending harmful messages, with a 7-day trend. No message text.
+  static Future<List<SenderStat>> senders({int days = 30, String? childId}) async =>
+      ((await _send('GET', '/alerts/senders', query: {
+                'days': '$days',
+                if (childId != null) 'child_id': childId,
+              }) as List<dynamic>?) ??
+              const [])
+          .whereType<Map<String, dynamic>>()
+          .map(SenderStat.fromJson)
+          .toList();
 
   // ── Family ─────────────────────────────────────────────────────────────────
 

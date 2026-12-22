@@ -67,7 +67,11 @@ class DashboardTab extends StatelessWidget {
     required this.onShowChildren,
     this.onOpenReports,
     this.onOpenCheckins,
+    this.header,
   });
+
+  /// Extra cards shown first (onboarding, quiet hours, summary).
+  final Widget? header;
 
   final AlertsController controller;
   final List<ChildSummary> children;
@@ -115,6 +119,7 @@ class DashboardTab extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: Space.xxxl),
         children: [
+          if (header != null) FadeSlideIn(index: i++, child: header!),
           FadeSlideIn(
             index: i++,
             child: _Hero(stats: s, onTap: () => onShowAlerts(const AlertFilter(unreadOnly: true))),
