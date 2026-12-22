@@ -286,29 +286,35 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
           const SizedBox(height: Space.lg),
           Semantics(
             liveRegion: true,
-            child: Column(
-              children: [
-                Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: tint.withAlpha(36),
-                    shape: BoxShape.circle,
+            child: FadeSlideIn(
+              child: Column(
+                children: [
+                  StatusOrb(
+                    icon: icon,
+                    color: tint,
+                    pulse: !s.authExpired && s.notificationAccess,
                   ),
-                  child: Icon(icon, size: 64, color: tint),
-                ),
-                const SizedBox(height: Space.lg),
-                Text(title, style: context.text.headlineSmall, textAlign: TextAlign.center),
-                const SizedBox(height: Space.sm),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-                  child: Text(
-                    body,
-                    textAlign: TextAlign.center,
-                    style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
+                  const SizedBox(height: Space.lg),
+                  AnimatedSwitcher(
+                    duration: Motion.of(context, Motion.medium),
+                    child: Text(
+                      title,
+                      key: ValueKey<String>(title),
+                      style: context.text.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: Space.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                    child: Text(
+                      body,
+                      textAlign: TextAlign.center,
+                      style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Space.xl),
@@ -334,7 +340,9 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             _KindNote(onHelp: _canAskHelp ? _askForHelp : null),
           ],
           const SectionHeader('CHECKLIST'),
-          Card(
+          FadeSlideIn(
+            index: 1,
+            child: Card(
             child: Column(
               children: [
                 _CheckRow(
@@ -344,9 +352,9 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                   fixText: 'Turn on',
                   onFix: _enableAccess,
                 ),
-                const Divider(),
+                const Divider(indent: 72),
                 const _CheckRow(ok: true, title: 'Linked to your guardian', okText: 'Linked'),
-                const Divider(),
+                const Divider(indent: 72),
                 _CheckRow(
                   ok: s.batteryExempt,
                   title: 'Works when the phone is resting',
@@ -361,14 +369,18 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                     await _refreshStatus();
                   },
                 ),
-                const Divider(),
+                const Divider(indent: 72),
                 ListTile(
-                  leading: Icon(Icons.sync, color: c.onSurfaceVariant),
+                  leading: IconBadge(
+                    s.queued > 0 ? Icons.cloud_upload_outlined : Icons.sync_rounded,
+                    color: s.queued > 0 ? context.brand.accent : c.onSurfaceVariant,
+                  ),
                   title: const Text('Last check'),
                   subtitle: Text(_syncText(s)),
                 ),
               ],
             ),
+          ),
           ),
           if (_canAskHelp && !_recentFlag) ...[
             const SizedBox(height: Space.xl),
@@ -448,11 +460,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(
-                  padding: const EdgeInsets.all(Space.xl),
-                  decoration: BoxDecoration(color: brand.childContainer, shape: BoxShape.circle),
-                  child: Icon(Icons.family_restroom, size: 56, color: brand.child),
-                ),
+                child: StatusOrb(icon: Icons.family_restroom, color: brand.child, size: 136),
               ),
               const SizedBox(height: Space.xl),
               Text('Connect with your guardian',
@@ -468,7 +476,10 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                 controller: _inviteCtrl,
                 textCapitalization: TextCapitalization.characters,
                 textAlign: TextAlign.center,
-                style: context.text.titleLarge?.copyWith(letterSpacing: 4),
+                style: context.text.headlineSmall?.copyWith(
+                  letterSpacing: 6,
+                  fontWeight: FontWeight.w800,
+                ),
                 maxLength: 16,
                 decoration: InputDecoration(
                   labelText: 'Invite code',
@@ -482,11 +493,21 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
               const SizedBox(height: Space.lg),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: brand.child),
-                onPressed: _joining ? null : _join,
-                child: _joining
-                    ? const SizedBox.square(
-                        dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Connect'),
+                onPressed: _joining
+                    ? null
+                    : () {
+                        tapFeedback();
+                        _join();
+                      },
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: _joining
+                      ? const SizedBox.square(
+                          key: ValueKey('loading'),
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : const Text('Connect', key: ValueKey('idle')),
+                ),
               ),
             ],
           ),
@@ -518,12 +539,30 @@ class _CheckRow extends StatelessWidget {
     final good = context.severity.safe;
     final warn = optional ? context.colors.onSurfaceVariant : context.severity.medium;
     return ListTile(
-      leading: Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, color: ok ? good : warn),
+      leading: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.medium),
+        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+        child: IconBadge(
+          ok ? Icons.check_rounded : (optional ? Icons.tips_and_updates_outlined : Icons.priority_high_rounded),
+          key: ValueKey<bool>(ok),
+          color: ok ? good : warn,
+        ),
+      ),
       title: Text(title),
       subtitle: Text(ok ? okText : (optional ? 'Recommended' : 'Needed')),
       trailing: ok || onFix == null
           ? null
-          : TextButton(onPressed: onFix, child: Text(fixText ?? 'Fix')),
+          : FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 40),
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              ),
+              onPressed: () {
+                tapFeedback();
+                onFix!();
+              },
+              child: Text(fixText ?? 'Fix'),
+            ),
     );
   }
 }
@@ -544,9 +583,9 @@ class _KindNote extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.favorite_outline, color: context.brand.child),
-                const SizedBox(width: Space.sm),
-                Text('You\'re not alone', style: context.text.titleMedium),
+                IconBadge(Icons.favorite_rounded, color: context.brand.child, size: 36),
+                const SizedBox(width: Space.md),
+                Expanded(child: Text('You\'re not alone', style: context.text.titleMedium)),
               ],
             ),
             const SizedBox(height: Space.sm),
@@ -614,8 +653,14 @@ class _HelpSheetState extends State<_HelpSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Ask your guardian for help', style: context.text.titleLarge),
-          const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              IconBadge(Icons.volunteer_activism_outlined, color: context.brand.child),
+              const SizedBox(width: Space.md),
+              Expanded(child: Text('Ask your guardian for help', style: context.text.titleLarge)),
+            ],
+          ),
+          const SizedBox(height: Space.md),
           const Text('They\'ll get a notification that you\'d like to talk. '
               'You can add a short note if you want.'),
           const SizedBox(height: Space.lg),
@@ -631,8 +676,13 @@ class _HelpSheetState extends State<_HelpSheet> {
           ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: Space.sm),
-              child: Text(_error!, style: TextStyle(color: context.colors.error)),
+              padding: const EdgeInsets.only(bottom: Space.md),
+              child: TonalBanner(
+                icon: Icons.error_outline,
+                text: _error!,
+                color: context.colors.errorContainer,
+                onColor: context.colors.onErrorContainer,
+              ),
             ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: context.brand.child),
@@ -665,8 +715,8 @@ class _CheckInCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.waving_hand_outlined, color: context.brand.child),
-                const SizedBox(width: Space.sm),
+                IconBadge(Icons.waving_hand_outlined, color: context.brand.child, size: 36),
+                const SizedBox(width: Space.md),
                 Expanded(child: Text('${item.from} checked in', style: context.text.titleMedium)),
               ],
             ),
@@ -677,9 +727,30 @@ class _CheckInCard extends StatelessWidget {
               spacing: Space.sm,
               runSpacing: Space.sm,
               children: [
-                FilledButton.tonal(onPressed: () => onReply('ok'), child: const Text('I\'m OK')),
-                FilledButton.tonal(onPressed: () => onReply('talk'), child: const Text('Can we talk?')),
-                OutlinedButton(onPressed: () => onReply('help'), child: const Text('I need help')),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    tapFeedback();
+                    onReply('ok');
+                  },
+                  icon: const Icon(Icons.sentiment_satisfied_alt, size: 18),
+                  label: const Text('I\'m OK'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    tapFeedback();
+                    onReply('talk');
+                  },
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: const Text('Can we talk?'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    tapFeedback();
+                    onReply('help');
+                  },
+                  icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
+                  label: const Text('I need help'),
+                ),
               ],
             ),
           ],

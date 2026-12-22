@@ -844,3 +844,123 @@ class AuthHeader extends StatelessWidget {
     );
   }
 }
+
+/// Big round status indicator with a slow "breathing" halo (static when the
+/// OS asks for reduced motion). Used for the child's protection status.
+class StatusOrb extends StatefulWidget {
+  const StatusOrb({
+    super.key,
+    required this.icon,
+    required this.color,
+    this.pulse = true,
+    this.size = 148,
+  });
+
+  final IconData icon;
+  final Color color;
+  final bool pulse;
+  final double size;
+
+  @override
+  State<StatusOrb> createState() => _StatusOrbState();
+}
+
+class _StatusOrbState extends State<StatusOrb> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+
+  void _sync() {
+    final animate = widget.pulse && !_reduceMotion(context);
+    if (animate && !_ctrl.isAnimating) {
+      _ctrl.repeat(reverse: true);
+    } else if (!animate && _ctrl.isAnimating) {
+      _ctrl
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(StatusOrb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pulse != widget.pulse) _sync();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = widget.size;
+    final color = widget.color;
+    final deep = Color.lerp(color, Colors.black, 0.22)!;
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: SizedBox.square(
+          dimension: size,
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, child) {
+              final t = Curves.easeInOut.transform(_ctrl.value);
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  Transform.scale(
+                    scale: 0.94 + 0.06 * t,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: color.withValues(alpha: 0.07 + 0.05 * t),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: size * 0.78,
+                    height: size * 0.78,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child!,
+                ],
+              );
+            },
+            child: AnimatedContainer(
+              duration: Motion.medium,
+              width: size * 0.56,
+              height: size * 0.56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [color, deep],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.35),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Icon(widget.icon, color: Colors.white, size: size * 0.3),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
