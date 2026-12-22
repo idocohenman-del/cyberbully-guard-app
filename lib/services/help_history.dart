@@ -36,7 +36,12 @@ class HelpHistory {
       childId == null ? this : HelpHistory(items.where((c) => c.childId == childId).toList());
 
   /// Marks one as seen (after PUT /checkins/{id}/ack) without reloading.
-  HelpHistory acknowledged(String id) => HelpHistory([
+  HelpHistory acknowledged(String id) => withAck(id, true);
+
+  /// Undo before the server was told (the ack is sent after a short delay).
+  HelpHistory unacknowledged(String id) => withAck(id, false);
+
+  HelpHistory withAck(String id, bool seen) => HelpHistory([
         for (final c in items)
           c.id == id
               ? CheckIn(
@@ -49,7 +54,7 @@ class HelpHistory {
                   note: c.note,
                   createdAt: c.createdAt,
                   respondedAt: c.respondedAt,
-                  acknowledged: true,
+                  acknowledged: seen,
                 )
               : c,
       ]);
