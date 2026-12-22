@@ -49,7 +49,8 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final list = await ApiService.listCheckins(days: 90);
+      // 90 days of check-ins can exceed the server's default page of 100.
+      final list = await ApiService.listCheckins(days: 90, limit: 500);
       if (mounted) setState(() => _all = HelpHistory.from(list));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
