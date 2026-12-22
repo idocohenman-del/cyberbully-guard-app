@@ -21,6 +21,7 @@ class ProtectionStatus {
     this.helpPending = false,
     this.helpQueuedAt,
     this.helpNeedsApp = false,
+    this.androidSdk,
   });
 
   final bool notificationAccess;
@@ -44,6 +45,9 @@ class ProtectionStatus {
   /// The phone's key was refused for the pending help: the app sends it with
   /// the child's own sign-in (ChildProtection.sendPendingHelp).
   final bool helpNeedsApp;
+
+  /// Android API level of this phone (e.g. 34), for diagnostics.
+  final int? androidSdk;
 
   /// Access is on but Android isn't running the listener (needs a rebind).
   bool get listenerDown => notificationAccess && !listenerConnected;
@@ -75,6 +79,7 @@ class ProtectionStatus {
       helpPending: m['helpPending'] == true,
       helpQueuedAt: ms(m['helpQueuedAt']),
       helpNeedsApp: m['helpNeedsApp'] == true,
+      androidSdk: (m['androidSdk'] as num?)?.toInt(),
     );
   }
 }

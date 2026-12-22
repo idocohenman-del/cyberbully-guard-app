@@ -1,5 +1,6 @@
 import '../models/test_alert.dart';
 import 'protection_channel.dart';
+import 'server_features.dart';
 
 /// One line of the "Test protection" screen.
 enum CheckState { ok, warn, fail, skipped }
@@ -96,7 +97,12 @@ class ProtectionTest {
   }
 
   /// The round trip through the server (POST /alerts/test).
-  static List<ProtectionCheck> server(TestAlertResult r) => [
+  /// [serverVersion] defaults to the version from the server's API
+  /// description (ServerFeatures), shown so a bug report has it.
+  static List<ProtectionCheck> server(TestAlertResult r, {String? serverVersion}) {
+    final v = serverVersion ?? ServerFeatures.serverVersion;
+    final ver = v == null ? '' : ' Server version $v.';
+    return [
         ProtectionCheck(
           'server',
           'Server reached',
@@ -105,18 +111,18 @@ class ProtectionTest {
               ? (r.deviceTokenRejected
                   ? 'Reached, but this phone\'s protection key was refused. Sign out and in again '
                       'so messages are sent in the background.'
-                  : 'The test went through the same connection protection uses.')
-              : 'The server didn\'t accept the test.',
+                  : 'The test went through the same connection protection uses.$ver')
+              : 'The server didn\'t accept the test.$ver',
         ),
         ProtectionCheck(
           'model',
           'Detection is running',
           !r.modelOk ? CheckState.warn : (r.modelFlagged ? CheckState.ok : CheckState.warn),
           !r.modelOk
-              ? 'The detection model didn\'t answer right now (it may be starting). Alerts are '
+              ? 'Model status: starting up. It didn\'t answer right now; alerts are '
                   'checked again when it is back.'
               : r.modelFlagged
-                  ? 'The model recognised a sample hurtful message.'
+                  ? 'Model status: ready. It recognised a sample hurtful message.'
                   : 'The model answered but didn\'t flag the sample. Your guardian can make '
                       'detection more sensitive in Family settings.',
         ),
@@ -131,6 +137,7 @@ class ProtectionTest {
                   'They should open the app and allow notifications.',
         ),
       ];
+  }
 
   /// The one-line verdict on top of the screen.
   static CheckState overall(List<ProtectionCheck> checks) {

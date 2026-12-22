@@ -52,7 +52,7 @@ class SafetyTips {
     'Take a screenshot first, so there is proof even if they delete it.',
     'Block them, then report them in the app. They are not told who reported.',
     'Never send photos, codes or money because someone pressures or threatens you.',
-    'Tell an adult you trust: a parent, a relative, a teacher or the school counselor.',
+    'Tell an adult you trust: a parent, a relative, a teacher or the school counsellor.',
   ];
 
   static const helplines = <Helpline>[
