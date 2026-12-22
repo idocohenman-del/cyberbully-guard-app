@@ -569,10 +569,13 @@ class ApiService {
         if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
       }));
 
-  static Future<List<CheckIn>> listCheckins({String? childId, int days = 30}) async =>
+  /// [limit]: the server returns at most this many, newest first (it
+  /// defaults to 100 and allows up to 500).
+  static Future<List<CheckIn>> listCheckins({String? childId, int days = 30, int? limit}) async =>
       ((_asList(await _send('GET', '/checkins', query: {
                 'days': '$days',
                 if (childId != null) 'child_id': childId,
+                if (limit != null) 'limit': '${limit.clamp(1, 500)}',
               }))) ??
               const [])
           .whereType<Map<String, dynamic>>()

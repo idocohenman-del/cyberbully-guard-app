@@ -198,6 +198,7 @@ class _DeviceCard extends StatelessWidget {
                 if (d.createdAt != null && d.paired) 'Paired ${relativeTime(d.createdAt!)}',
                 if (!d.paired) 'Older app version: update it for uninterrupted protection',
                 if (d.appVersion != null) 'App ${d.appVersion}',
+                if (d.androidLabel != null) d.androidLabel!,
               ].join(' · '),
               style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
             ),

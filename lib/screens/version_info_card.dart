@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_version.dart';
 import '../services/api_service.dart';
 import '../services/diagnostics.dart';
+import '../services/native_actions.dart';
 import '../services/protection_channel.dart';
 import '../services/server_features.dart';
 import '../services/session.dart';
@@ -43,10 +44,10 @@ class _VersionInfoCardState extends State<VersionInfoCard> {
   }
 
   /// Versions and protection flags only: no messages, names, emails or keys.
-  Future<void> _copy() async {
+  Future<String> _diagnostics() async {
     final status = await ProtectionChannel.status();
     final linked = Session.role == 'child' ? await Session.familyId() != null : null;
-    final text = buildDiagnostics(
+    return buildDiagnostics(
       appVersion: appVersionLabel(),
       serverVersion: ServerFeatures.serverVersion,
       modelStatus: modelStatusLabel(checked: _checked, ready: _modelReady),
@@ -55,10 +56,22 @@ class _VersionInfoCardState extends State<VersionInfoCard> {
       linked: linked,
       now: DateTime.now(),
     );
+  }
+
+  Future<void> _copy() async {
+    final text = await _diagnostics();
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       showSnack(context, 'Diagnostics copied. They contain no messages, names or passwords.');
     }
+  }
+
+  /// Android share sheet (mail, WhatsApp...) with the same text; the person
+  /// picks who gets it. Falls back to copying.
+  Future<void> _share() async {
+    final text = await _diagnostics();
+    final ok = await NativeActions.shareText(text, subject: 'CyberBully Guard diagnostics');
+    if (!ok) await _copy();
   }
 
   @override
@@ -111,6 +124,13 @@ class _VersionInfoCardState extends State<VersionInfoCard> {
                 tapFeedback();
                 _copy();
               },
+            ),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Send to support'),
+              subtitle: const Text('Share the same report by mail or chat. You choose who gets it.'),
+              onTap: _share,
             ),
           ],
         ),
