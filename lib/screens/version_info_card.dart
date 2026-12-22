@@ -65,37 +65,52 @@ class _VersionInfoCardState extends State<VersionInfoCard> {
   Widget build(BuildContext context) {
     final server = ServerFeatures.serverVersion;
     final model = modelStatusLabel(checked: _checked, ready: _modelReady);
+    final c = context.colors;
+    final (Color modelColor, IconData modelIcon) = !_checked
+        ? (c.outline, Icons.hourglass_empty)
+        : _modelReady == true
+            ? (context.severity.safe, Icons.check_circle_outline_rounded)
+            : (context.severity.medium, Icons.info_outline);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
       child: Card(
         child: Column(
           children: [
             ListTile(
-              dense: true,
-              leading: const Icon(Icons.phone_android),
+              leading: IconBadge(Icons.phone_android, color: c.primary),
               title: const Text('App version'),
               subtitle: Text(appVersionLabel()),
             ),
+            const Divider(indent: 72),
             ListTile(
-              dense: true,
-              leading: const Icon(Icons.dns_outlined),
+              leading: IconBadge(Icons.dns_outlined, color: context.brand.accent),
               title: const Text('Server version'),
               subtitle: Text(server ?? 'Not known yet'),
             ),
+            const Divider(indent: 72),
             ListTile(
-              dense: true,
-              leading: const Icon(Icons.psychology_outlined),
+              leading: IconBadge(Icons.psychology_outlined, color: context.brand.child),
               title: const Text('Detection model'),
-              subtitle: Text(model),
+              // Status colour is never the only signal: the text says it too.
+              subtitle: Row(
+                children: [
+                  Icon(modelIcon, size: 14, color: context.readable(modelColor)),
+                  const SizedBox(width: Space.xs),
+                  Expanded(child: Text(model)),
+                ],
+              ),
             ),
-            const Divider(height: 1),
+            const Divider(),
             ListTile(
-              dense: true,
-              leading: const Icon(Icons.copy_all_outlined),
+              leading: IconBadge(Icons.copy_all_outlined, color: c.onSurfaceVariant),
               title: const Text('Copy diagnostics'),
               subtitle: const Text('For a bug report: versions and protection status. '
                   'No messages, names or passwords.'),
-              onTap: _copy,
+              trailing: Icon(Icons.content_copy_rounded, size: 18, color: c.onSurfaceVariant),
+              onTap: () {
+                tapFeedback();
+                _copy();
+              },
             ),
           ],
         ),
