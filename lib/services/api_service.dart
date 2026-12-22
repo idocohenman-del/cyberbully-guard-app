@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/alert.dart';
 import '../models/family.dart';
+import '../models/test_alert.dart';
 import 'child_protection.dart';
+import 'retry_policy.dart';
 import 'server_features.dart';
 import 'session.dart';
 
@@ -59,24 +61,7 @@ class ApiService {
   }) async {
     final uri = Uri.parse('$kBaseUrl$path').replace(
         queryParameters: (query == null || query.isEmpty) ? null : query);
-    final req = http.Request(method, uri)..headers.addAll(_headers(auth: auth, token: token));
-    if (body != null) req.body = jsonEncode(body);
-
-    final http.Response res;
-    try {
-      res = await http.Response.fromStream(await _client.send(req).timeout(_timeout));
-    } on TimeoutException {
-      throw const ApiException(
-        'The server is taking a while to respond. It may be waking up, so try again in a moment.',
-        kind: ApiErrorKind.network,
-      );
-    } on SocketException {
-      throw const ApiException('No connection. Check your internet and try again.',
-          kind: ApiErrorKind.network);
-    } on http.ClientException {
-      throw const ApiException('No connection. Check your internet and try again.',
-          kind: ApiErrorKind.network);
-    }
+    final res = await _transport(method, uri, _headers(auth: auth, token: token), body);
 
     dynamic data;
     if (res.body.isNotEmpty) {
@@ -128,6 +113,56 @@ class ApiService {
           statusCode: 404, kind: ApiErrorKind.unsupported);
     }
     throw ApiException(detail ?? 'Request failed (${res.statusCode}).', statusCode: res.statusCode);
+  }
+
+  static const _retry = RetryPolicy.standard;
+
+  /// Sends one request. GETs are retried with backoff after a dropped
+  /// connection or a gateway error (the free server restarting), and once
+  /// after a timeout (it may have been waking up). Other methods are never
+  /// repeated here: the server may already have acted on them.
+  static Future<http.Response> _transport(
+      String method, Uri uri, Map<String, String> headers, Object? body) async {
+    var attempt = 0;
+    var timeouts = 0;
+    while (true) {
+      final req = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) req.body = jsonEncode(body);
+      try {
+        final res = await http.Response.fromStream(await _client.send(req).timeout(_timeout));
+        if (_retry.shouldRetryStatus(method, res.statusCode, attempt)) {
+          await Future<void>.delayed(_retry.delay(attempt));
+          attempt++;
+          continue;
+        }
+        return res;
+      } on TimeoutException {
+        if (_retry.shouldRetryTimeout(method, timeouts)) {
+          timeouts++;
+          continue;
+        }
+        throw const ApiException(
+          'The server is taking a while to respond. It may be waking up, so try again in a moment.',
+          kind: ApiErrorKind.network,
+        );
+      } on SocketException {
+        if (_retry.shouldRetryNetwork(method, attempt)) {
+          await Future<void>.delayed(_retry.delay(attempt));
+          attempt++;
+          continue;
+        }
+        throw const ApiException('No connection. Check your internet and try again.',
+            kind: ApiErrorKind.network);
+      } on http.ClientException {
+        if (_retry.shouldRetryNetwork(method, attempt)) {
+          await Future<void>.delayed(_retry.delay(attempt));
+          attempt++;
+          continue;
+        }
+        throw const ApiException('No connection. Check your internet and try again.',
+            kind: ApiErrorKind.network);
+      }
+    }
   }
 
   // ── Session refresh (rotating refresh tokens) ──────────────────────────────
@@ -483,6 +518,37 @@ class ApiService {
     }
     data ??= await _send('POST', '/alerts/help', body: body);
     return data is Map ? ((data['notified_guardians'] as num?)?.toInt() ?? 0) : 0;
+  }
+
+  /// The child's "Test protection" button: the server runs its model on a
+  /// fixed sample (nothing from this phone is sent) and pushes every guardian
+  /// a notification marked TEST. Uses the phone's device token first, the same
+  /// credentials the background sender uses, so it tests that path too.
+  static Future<TestAlertResult> sendTestAlert() async {
+    if (!ServerFeatures.has(ServerFeatures.testAlert)) {
+      await ServerFeatures.load(force: true); // server may have been updated since the cache
+    }
+    if (!ServerFeatures.has(ServerFeatures.testAlert)) {
+      throw const ApiException('The server doesn\'t support test alerts yet.',
+          kind: ApiErrorKind.unsupported);
+    }
+    final device = await Session.deviceToken();
+    var rejected = false;
+    if (device != null) {
+      try {
+        final data = await _send('POST', '/alerts/test', token: device);
+        return TestAlertResult.fromJson(
+            data is Map<String, dynamic> ? data : const <String, dynamic>{},
+            viaDeviceToken: true);
+      } on ApiException catch (e) {
+        if (!e.isAuth) rethrow;
+        rejected = true; // revoked: try the child's own sign-in so the rest is still tested
+      }
+    }
+    final data = await _send('POST', '/alerts/test');
+    return TestAlertResult.fromJson(
+        data is Map<String, dynamic> ? data : const <String, dynamic>{},
+        deviceTokenRejected: rejected);
   }
 
   /// "I'm OK" from the child (no push; the guardian sees it in the app).

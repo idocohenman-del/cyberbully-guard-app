@@ -31,6 +31,7 @@ const Map<String, String> kCategoryNames = {
   'self_harm': 'Self-harm pressure',
   'identity_hate': 'Hate speech',
   'bullying': 'Bullying',
+  'test': 'Test alert',
 };
 
 String categoryName(String key) {
@@ -57,6 +58,7 @@ class Alert {
     required this.status,
     this.guardianNote,
     this.scores = const {},
+    this.isTest = false,
   });
 
   final String id;
@@ -78,6 +80,11 @@ class Alert {
 
   /// Model probability per flagged category (0..1). Empty on old alerts.
   final Map<String, double> scores;
+
+  /// Sent by the child's "Test protection" button: not a real message. The
+  /// server leaves these out of summaries and reports; the app shows a TEST
+  /// badge and leaves them out of its own counts.
+  final bool isTest;
 
   String get primaryCategory => categories.isEmpty ? 'bullying' : categories.first;
 
@@ -110,6 +117,7 @@ class Alert {
           for (final e in (j['scores'] as Map).entries)
             if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
       },
+      isTest: j['is_test'] == true || (j['categories'] is List && (j['categories'] as List).contains('test')),
     );
   }
 

@@ -337,6 +337,12 @@ object Pipeline {
                     done(false)
                 }
                 Stop.RETRY -> done(true)
+                Stop.NOT_LINKED -> {
+                    // 400: the child left / was removed from the family. The app shows "Join".
+                    ProtectionPrefs.setNotLinked(ctx, true)
+                    NativeBridge.statusChanged()
+                    done(false)
+                }
                 else -> done(false) // 404 etc.: server doesn't take heartbeats
             }
             is HttpResult.Network -> done(true)

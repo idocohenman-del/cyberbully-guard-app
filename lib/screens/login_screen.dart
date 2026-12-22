@@ -23,8 +23,10 @@ Future<void> completeSignIn(BuildContext context, Map<String, dynamic> data) asy
       // Push is best-effort; the dashboard still works without it.
     }
   } else {
-    // Pair this phone (device token for the native sender) and hand it over.
-    await ChildProtection.syncNative(forcePair: true);
+    // Only a child who is already in a family gets this phone paired (device
+    // token for the native sender). Otherwise ChildHome shows "Join your family".
+    final link = await ChildProtection.checkLinked();
+    if (link == LinkState.linked) await ChildProtection.syncNative(forcePair: true);
   }
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(

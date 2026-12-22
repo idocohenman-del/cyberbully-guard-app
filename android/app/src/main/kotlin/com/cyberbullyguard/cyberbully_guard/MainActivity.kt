@@ -73,6 +73,31 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "flushNow" -> { Pipeline.flushNow(this); result.success(null) }
+                // Night round: small actions without extra Flutter packages.
+                "dial" -> {
+                    val number = call.argument<String>("number").orEmpty()
+                    result.success(number.isNotEmpty() && runCatching {
+                        // ACTION_DIAL only fills in the number: no CALL_PHONE permission needed.
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+                    }.isSuccess)
+                }
+                "shareText" -> {
+                    val text = call.argument<String>("text").orEmpty()
+                    val subject = call.argument<String>("subject")
+                    result.success(text.isNotEmpty() && runCatching {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            if (subject != null) putExtra(Intent.EXTRA_SUBJECT, subject)
+                        }
+                        startActivity(Intent.createChooser(send, null))
+                    }.isSuccess)
+                }
+                "openAppDetails" -> result.success(runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    )
+                }.isSuccess)
                 else -> result.notImplemented()
             }
         }

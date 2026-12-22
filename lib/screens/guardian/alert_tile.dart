@@ -5,6 +5,7 @@ import '../../models/alert.dart';
 import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/test_badge.dart';
 
 /// Hero tag shared by an alert's tile badge and the detail screen header.
 String alertHeroTag(Alert a) => 'alert-badge-${a.id}';
@@ -143,7 +144,10 @@ class AlertTile extends StatelessWidget {
                           const SizedBox(height: Space.sm + 2),
                           Row(
                             children: [
-                              SeverityChip(a.severity, repeated: a.repeated, dense: true),
+                              if (a.isTest)
+                                const TestBadge()
+                              else
+                                SeverityChip(a.severity, repeated: a.repeated, dense: true),
                               const SizedBox(width: Space.sm),
                               Icon(Icons.person_outline_rounded, size: 14, color: c.onSurfaceVariant),
                               const SizedBox(width: 2),
