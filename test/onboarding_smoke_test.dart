@@ -98,10 +98,10 @@ void main() {
       _fakePhone(batteryExempt: false);
       await _expectClean(
           tester, () => _pump(tester, const BatterySetupScreen(), dark: dark, textScale: scale));
-      await _reveal(tester, find.text('Allow in background'));
-      expect(find.text('Allow in background'), findsOneWidget);
       await _reveal(tester, find.textContaining('Step 1 of 3'));
       expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+      await _reveal(tester, find.text('Allow in background'));
+      expect(find.text('Allow in background'), findsOneWidget);
     });
 
     testWidgets('battery setup, allowed (${v.key})', (tester) async {
