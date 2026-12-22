@@ -278,10 +278,10 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
           onChanged: urgentOnly ? null : (v) => _set('daily_digest', v),
         ),
         if (urgentOnly || _draft['daily_digest'] == true)
-          ListTile(
+          _DropdownRow(
             leading: const SizedBox(width: 40),
             title: const Text('Summary time'),
-            trailing: DropdownButton<int>(
+            dropdown: DropdownButton<int>(
               value: _within((_draft['digest_hour'] as num?)?.toInt() ?? 19, 0, 23),
               items: [
                 for (var h = 0; h < 24; h++)
@@ -390,10 +390,10 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
         ),
         _Group(children: [
         for (final cat in s.categories.where((x) => x != 'bullying'))
-          ListTile(
+          _DropdownRow(
             leading: IconBadge(CategoryStyle.icon(cat), color: CategoryStyle.hue(cat), size: 36),
             title: Text(categoryName(cat)),
-            trailing: DropdownButton<String>(
+            dropdown: DropdownButton<String>(
               value: _levels.contains(sens[cat]) ? sens[cat] as String : 'normal',
               items: [
                 for (final lv in _levels)
@@ -540,6 +540,40 @@ class _Group extends StatelessWidget {
             children: children,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Title + dropdown row. Unlike ListTile.trailing, the dropdown can never
+/// take the whole width: with large text the title wraps and, if needed,
+/// the dropdown moves under it.
+class _DropdownRow extends StatelessWidget {
+  const _DropdownRow({required this.leading, required this.title, required this.dropdown});
+  final Widget leading;
+  final Widget title;
+  final Widget dropdown;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.md, Space.xs),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: Space.lg),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.sm,
+              children: [
+                DefaultTextStyle.merge(style: context.text.titleSmall, child: title),
+                dropdown,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
