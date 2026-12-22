@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/alert.dart';
 import '../services/api_service.dart';
 import '../services/family_snapshot.dart';
+import '../services/push_routes.dart';
 import '../services/server_features.dart';
 import '../widgets/common.dart';
 import 'alert_detail_screen.dart';
@@ -70,14 +71,30 @@ class _GuardianHomeState extends State<GuardianHome>
     _refreshAll();
     // A push arrived while the app is open: refresh instead of polling.
     _fcmSub = FirebaseMessaging.onMessage.listen((_) => _alerts.refresh());
-    // Guardian tapped a push: show the alert list.
-    _openSub = FirebaseMessaging.onMessageOpenedApp.listen((_) {
-      setState(() => _tab = 1);
-      _alerts.refresh();
-    });
+    // Guardian tapped a push: open that alert (new servers send its id),
+    // otherwise show the alert list.
+    _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_openFromPush);
     FirebaseMessaging.instance.getInitialMessage().then((m) {
-      if (m != null && mounted) setState(() => _tab = 1);
+      if (m != null && mounted) _openFromPush(m);
     });
+  }
+
+  Future<void> _openFromPush(RemoteMessage m) async {
+    if (!mounted) return;
+    setState(() => _tab = 1);
+    final refreshing = _alerts.refresh();
+    final id = alertIdFromPush(m.data);
+    if (id == null) return;
+    Alert? a = _alerts.byId(id);
+    if (a == null) {
+      try {
+        a = await ApiService.getAlert(id);
+      } on ApiException {
+        await refreshing; // offline or gone: the list (or its banner) explains
+        a = _alerts.byId(id);
+      }
+    }
+    if (a != null && mounted) await _openAlert(_alerts.byId(a.id) ?? a);
   }
 
   @override

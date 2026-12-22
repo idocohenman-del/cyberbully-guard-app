@@ -28,6 +28,11 @@ class NativeActions {
   static Future<bool> shareText(String text, {String? subject}) =>
       _call('shareText', {'text': text, if (subject != null) 'subject': subject});
 
+  /// Saves [text] as a file in the phone's Downloads folder (Android 10+).
+  static Future<bool> saveDownload(String fileName, String text,
+          {String mimeType = 'application/json'}) =>
+      _call('saveDownload', {'name': fileName, 'text': text, 'mime': mimeType});
+
   /// This app's "App info" page (needed for Android 13+ "Allow restricted
   /// settings" before notification access can be switched on).
   static Future<bool> openAppDetails() => _call('openAppDetails');

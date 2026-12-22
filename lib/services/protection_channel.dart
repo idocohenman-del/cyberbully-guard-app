@@ -17,6 +17,9 @@ class ProtectionStatus {
     required this.queued,
     this.lastSentAt,
     this.lastHeartbeatAt,
+    this.listenerLostAt,
+    this.helpPending = false,
+    this.helpQueuedAt,
   });
 
   final bool notificationAccess;
@@ -28,6 +31,17 @@ class ProtectionStatus {
   final int queued;
   final DateTime? lastSentAt;
   final DateTime? lastHeartbeatAt;
+
+  /// Android unbound the message listener at this time and hasn't restarted
+  /// it (null = running, or never started).
+  final DateTime? listenerLostAt;
+
+  /// An "I need help" is waiting for the internet (sent automatically).
+  final bool helpPending;
+  final DateTime? helpQueuedAt;
+
+  /// Access is on but Android isn't running the listener (needs a rebind).
+  bool get listenerDown => notificationAccess && !listenerConnected;
 
   static const unknown = ProtectionStatus(
     notificationAccess: false,
@@ -55,6 +69,9 @@ class ProtectionStatus {
       queued: (m['queued'] as num?)?.toInt() ?? 0,
       lastSentAt: ms(m['lastSentAt']),
       lastHeartbeatAt: ms(m['lastHeartbeatAt']),
+      listenerLostAt: ms(m['listenerLostAt']),
+      helpPending: m['helpPending'] == true,
+      helpQueuedAt: ms(m['helpQueuedAt']),
     );
   }
 }
@@ -71,6 +88,10 @@ class ProtectionChannel {
   static const _channel = MethodChannel('com.cyberbullyguard/notifications');
   static final _verdicts = StreamController<bool>.broadcast();
   static final _status = StreamController<void>.broadcast();
+  static final _help = StreamController<HelpResult>.broadcast();
+
+  /// A queued "I need help" was sent (or given up) in the background.
+  static Stream<HelpResult> get onHelpResult => _help.stream;
 
   /// `true` each time the server flagged a message (no content attached).
   static Stream<bool> get onVerdict => _verdicts.stream;
@@ -86,6 +107,11 @@ class ProtectionChannel {
           _verdicts.add(args is Map && args['flagged'] == true);
         case 'onStatusChanged':
           _status.add(null);
+        case 'onHelpResult':
+          final args = call.arguments;
+          if (args is Map) {
+            _help.add(HelpResult(args['sent'] == true, (args['notified'] as num?)?.toInt() ?? 0));
+          }
       }
       return null;
     });
@@ -134,4 +160,20 @@ class ProtectionChannel {
   static Future<void> openBatterySettings() => _call<void>('openBatterySettings');
 
   static Future<void> flushNow() => _call<void>('flushNow');
+
+  /// Keep an "I need help" on the phone and send it as soon as there is a
+  /// network (even with the app closed). false = can't (protection not set up
+  /// on this phone, or not Android).
+  static Future<bool> queueHelp(String? note) async =>
+      await _call<bool>('queueHelp', {'note': note}) ?? false;
+
+  /// Ask Android to restart the message listener, and re-check its health.
+  static Future<void> rebindListener() => _call<void>('rebindListener');
+}
+
+/// Outcome of a queued "I need help" sent in the background.
+class HelpResult {
+  const HelpResult(this.sent, this.notified);
+  final bool sent;
+  final int notified;
 }

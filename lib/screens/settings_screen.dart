@@ -9,6 +9,7 @@ import '../services/server_features.dart';
 import '../services/session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'account/export_screen.dart';
 import 'child/battery_setup_screen.dart';
 import 'guardian/devices_screen.dart';
 import 'guardian/family_settings_screen.dart';
@@ -302,6 +303,7 @@ class SettingsScreen extends StatelessWidget {
             index: i++,
             child: SettingsGroup(
               children: [
+                if (ServerFeatures.has('GET /auth/export')) SettingsTile(icon: Icons.download_outlined, color: c.secondary, title: 'Download my data', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExportScreen()))),
                 SettingsTile(
                   icon: Icons.logout,
                   title: 'Sign out',
