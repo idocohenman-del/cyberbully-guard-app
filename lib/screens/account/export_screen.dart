@@ -78,19 +78,23 @@ class _ExportScreenState extends State<ExportScreen> {
               style: context.text.bodyLarge,
             ),
             const SizedBox(height: Space.lg),
+            // A caution, not an error: warm accent instead of red.
             Container(
               padding: const EdgeInsets.all(Space.md),
-              decoration: BoxDecoration(color: c.errorContainer, borderRadius: Radii.card),
+              decoration: BoxDecoration(
+                color: context.brand.accentContainer,
+                borderRadius: Radii.card,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lock_outline, color: c.onErrorContainer),
+                  IconBadge(Icons.lock_outline, color: context.brand.accent, size: 36),
                   const SizedBox(width: Space.md),
                   Expanded(
                     child: Text(
                       'The file can contain the text of flagged messages and your family\'s '
                       'names. Keep it private and only share it with someone you trust.',
-                      style: context.text.bodyMedium?.copyWith(color: c.onErrorContainer),
+                      style: context.text.bodyMedium?.copyWith(color: c.onSurface),
                     ),
                   ),
                 ],
@@ -101,10 +105,20 @@ class _ExportScreenState extends State<ExportScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Space.md),
-                  child: Text(_error!, style: TextStyle(color: c.error)),
+                  child: TonalBanner(
+                    icon: Icons.error_outline,
+                    text: _error!,
+                    color: c.errorContainer,
+                    onColor: c.onErrorContainer,
+                  ),
                 ),
               FilledButton.icon(
-                onPressed: _loading ? null : _fetch,
+                onPressed: _loading
+                    ? null
+                    : () {
+                        tapFeedback();
+                        _fetch();
+                      },
                 icon: _loading
                     ? const SizedBox.square(
                         dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -116,11 +130,12 @@ class _ExportScreenState extends State<ExportScreen> {
                   textAlign: TextAlign.center,
                   style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
             ] else ...[
-              Card(
+              FadeSlideIn(
+                child: Card(
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.description_outlined),
+                      leading: IconBadge(Icons.description_outlined, color: context.brand.success),
                       title: const Text('Your data is ready'),
                       subtitle: Text('JSON file, ${s.sizeLabel}'),
                     ),
@@ -133,12 +148,17 @@ class _ExportScreenState extends State<ExportScreen> {
                     ] else
                       _row('Phones', s.devices),
                     _row('Sign-in sessions', s.sessions),
+                    const SizedBox(height: Space.sm),
                   ],
                 ),
               ),
+              ),
               const SizedBox(height: Space.lg),
               FilledButton.icon(
-                onPressed: _save,
+                onPressed: () {
+                  tapFeedback();
+                  _save();
+                },
                 icon: const Icon(Icons.download_outlined),
                 label: const Text('Save to Downloads'),
               ),
@@ -157,7 +177,8 @@ class _ExportScreenState extends State<ExportScreen> {
 
   Widget _row(String label, int n) => ListTile(
         dense: true,
-        title: Text(label),
-        trailing: Text('$n', style: context.text.titleMedium),
+        title: Text(label, style: context.text.bodyMedium),
+        trailing: AnimatedCount(n,
+            style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
       );
 }

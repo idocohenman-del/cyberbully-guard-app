@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/session.dart';
 import '../services/whats_new.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
 /// Shows the "What's new" sheet once after an update. Call after the first
 /// frame with the app's navigator key (main.dart).
@@ -36,7 +37,7 @@ class WhatsNewSheet extends StatelessWidget {
         'fact_check' => Icons.fact_check_outlined,
         'volunteer' => Icons.volunteer_activism_outlined,
         'support' => Icons.support_agent,
-        _ => Icons.auto_awesome_outlined,
+        _ => Icons.star_outline,
       };
 
   @override
@@ -50,23 +51,32 @@ class WhatsNewSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('What\'s new', style: context.text.headlineSmall),
-            const SizedBox(height: Space.lg),
-            for (final it in items)
-              Padding(
+            FadeSlideIn(
+              child: GradientHero(
+                icon: Icons.new_releases_outlined,
+                title: 'What\'s new',
+                subtitle: 'A few things got better since last time.',
+                gradient: guardian ? context.brand.heroGradient : context.brand.calmGradient,
+              ),
+            ),
+            const SizedBox(height: Space.xl),
+            for (var i = 0; i < items.length; i++)
+              FadeSlideIn(
+                index: i + 1,
+                child: Padding(
                 padding: const EdgeInsets.only(bottom: Space.lg),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(_icon(it.icon), color: accent),
+                    IconBadge(_icon(items[i].icon), color: accent),
                     const SizedBox(width: Space.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(it.title, style: context.text.titleSmall),
+                          Text(items[i].title, style: context.text.titleSmall),
                           const SizedBox(height: Space.xxs),
-                          Text(it.body,
+                          Text(items[i].body,
                               style: context.text.bodyMedium
                                   ?.copyWith(color: context.colors.onSurfaceVariant)),
                         ],
@@ -75,8 +85,13 @@ class WhatsNewSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
             FilledButton(
-              onPressed: () => Navigator.pop(context),
+              style: guardian ? null : FilledButton.styleFrom(backgroundColor: accent),
+              onPressed: () {
+                tapFeedback();
+                Navigator.pop(context);
+              },
               child: const Text('Got it'),
             ),
           ],
