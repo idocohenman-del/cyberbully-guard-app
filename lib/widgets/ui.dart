@@ -415,7 +415,7 @@ class IconBadge extends StatelessWidget {
         color: background ?? base.withValues(alpha: context.isDark ? 0.22 : 0.14),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
-      child: Icon(icon, size: size * 0.55, color: fg),
+      child: ExcludeSemantics(child: Icon(icon, size: size * 0.55, color: fg)),
     );
   }
 }
@@ -725,13 +725,17 @@ class InitialAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = color ?? context.brand.child;
     final trimmed = name.trim();
-    return CircleAvatar(
+    // Decorative: the name is always shown next to it, so screen readers
+    // shouldn't read the initial on its own.
+    return ExcludeSemantics(
+      child: CircleAvatar(
       radius: radius,
       backgroundColor: background ?? context.brand.childContainer,
       child: Text(
         trimmed.isEmpty ? '?' : trimmed[0].toUpperCase(),
         style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: radius * 0.8),
       ),
+    ),
     );
   }
 }

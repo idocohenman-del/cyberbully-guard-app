@@ -394,7 +394,10 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   Widget _actionBar(BuildContext context) {
     final c = context.colors;
     final open = a.status == AlertStatus.open;
-    return DecoratedBox(
+    return Semantics(
+      container: true,
+      label: open ? 'Review this alert' : 'Alert reviewed: ${a.status.label}',
+      child: DecoratedBox(
       decoration: BoxDecoration(
         color: context.isDark ? c.surfaceContainerLow : c.surfaceContainerLowest,
         border: Border(top: BorderSide(color: context.brand.hairline)),
@@ -471,6 +474,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
