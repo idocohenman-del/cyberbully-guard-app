@@ -1192,12 +1192,14 @@ class StepProgress extends StatelessWidget {
     return Semantics(
       label: label,
       excludeSemantics: true,
-      child: Row(
+      // Label above the bar: side by side overflowed at large text sizes.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(label,
               style: context.text.labelLarge?.copyWith(color: context.readable(tint))),
-          const SizedBox(width: Space.md),
-          Expanded(
+          const SizedBox(height: Space.sm),
+          SizedBox(
             child: ClipRRect(
               borderRadius: Radii.chip,
               child: TweenAnimationBuilder<double>(
