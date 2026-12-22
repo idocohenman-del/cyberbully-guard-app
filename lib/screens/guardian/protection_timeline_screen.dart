@@ -239,8 +239,8 @@ class _DeviceTile extends StatelessWidget {
       subtitle: Text([
         d.protection.label,
         if (d.protection.reasons.isNotEmpty) d.protection.reasons.first,
-        (seen == null ? 'Hasn\'t checked in yet' : 'Checked in ${relativeTime(seen)}') +
-            (d.androidLabel == null ? '' : ' · ${d.androidLabel}'),
+        '${seen == null ? 'Hasn\'t checked in yet' : 'Checked in ${relativeTime(seen)}'}'
+            '${d.androidLabel == null ? '' : ' · ${d.androidLabel}'}',
       ].join('\n')),
       isThreeLine: true,
     );

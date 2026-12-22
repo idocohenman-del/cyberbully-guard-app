@@ -522,8 +522,8 @@ class _SummaryCard extends StatelessWidget {
             ListTile(
               leading: InitialAvatar(k.firstName, radius: 18),
               title: Text('${k.firstName}: ${k.alertsTotal} this week'),
-              subtitle: Text(trendLabel(k.trend, current: k.alertsTotal, previous: k.previousTotal) +
-                  (k.previousTotal > 0 ? ' (${k.previousTotal} last week)' : '')),
+              subtitle: Text('${trendLabel(k.trend, current: k.alertsTotal, previous: k.previousTotal)}'
+                  '${k.previousTotal > 0 ? ' (${k.previousTotal} last week)' : ''}'),
               trailing: _TrendIcon(trend: k.trend),
               onTap: onOpen,
             ),

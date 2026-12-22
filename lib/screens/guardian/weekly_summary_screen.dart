@@ -252,11 +252,10 @@ class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.lg),
                   child: Text(
-                    (widget.controller.windowCapped
-                            ? 'There were more than ${AlertsController.maxWindowAlerts} alerts in two '
-                                'weeks: these numbers count the newest ${AlertsController.maxWindowAlerts}. '
-                            : '') +
-                        'Test alerts and alerts marked "not bullying" are left out.',
+                    '${widget.controller.windowCapped ? 'There were more than '
+                        '${AlertsController.maxWindowAlerts} alerts in two weeks: these numbers count '
+                        'the newest ${AlertsController.maxWindowAlerts}. ' : ''}'
+                    'Test alerts and alerts marked "not bullying" are left out.',
                     textAlign: TextAlign.center,
                     style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
                   ),
