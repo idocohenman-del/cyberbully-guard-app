@@ -546,7 +546,7 @@ class _CategoryBars extends StatelessWidget {
                                 curve: Motion.curve,
                                 builder: (context, t, _) => Container(
                                   height: 10,
-                                  width: math.max(10, box.maxWidth * e.value / maxV) * t,
+                                  width: math.max(10.0, box.maxWidth * e.value / maxV) * t,
                                   decoration: BoxDecoration(
                                     color: CategoryStyle.hue(e.key),
                                     borderRadius: Radii.chip,

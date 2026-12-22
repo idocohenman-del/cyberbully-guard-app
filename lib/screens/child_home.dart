@@ -543,7 +543,7 @@ class _CheckRow extends StatelessWidget {
         duration: Motion.of(context, Motion.medium),
         transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
         child: IconBadge(
-          ok ? Icons.check_rounded : (optional ? Icons.tips_and_updates_outlined : Icons.priority_high_rounded),
+          ok ? Icons.check_rounded : (optional ? Icons.lightbulb_outline : Icons.priority_high_rounded),
           key: ValueKey<bool>(ok),
           color: ok ? good : warn,
         ),

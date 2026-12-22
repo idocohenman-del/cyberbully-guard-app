@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -179,7 +181,7 @@ class SkeletonView extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final bounded = box.hasBoundedHeight;
-          final rows = bounded ? (box.maxHeight / 130).ceil().clamp(1, 8) : 3;
+          final int rows = bounded ? math.min(8, math.max(1, (box.maxHeight / 130).ceil())) : 3;
           final children = <Widget>[
             if (message != null)
               Padding(

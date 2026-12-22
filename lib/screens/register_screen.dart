@@ -169,7 +169,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       FadeSlideIn(
                         index: 3,
                         child: _FormSection(
-                          icon: Icons.key_rounded,
+                          icon: Icons.vpn_key_outlined,
                           title: 'Sign-in details',
                           children: [
                             TextFormField(
@@ -340,7 +340,7 @@ class _PasswordMeter extends StatelessWidget {
     if (p.length >= 12) s++;
     if (RegExp(r'[A-Z]').hasMatch(p) && RegExp(r'[a-z]').hasMatch(p)) s++;
     if (RegExp(r'[0-9]').hasMatch(p) && RegExp(r'[^A-Za-z0-9]').hasMatch(p)) s++;
-    return s.clamp(1, 4);
+    return s < 1 ? 1 : (s > 4 ? 4 : s);
   }
 
   @override
