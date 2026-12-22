@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/family.dart';
 import '../services/api_service.dart';
+import '../services/child_onboarding.dart' show kUnlinkedNotice;
 import '../services/child_protection.dart';
 import '../services/protection_channel.dart';
 import '../services/server_features.dart';
@@ -33,6 +34,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   bool? _linked; // null = still checking
   String? _linkError; // couldn't ask the server and nothing cached
   bool _syncStarted = false;
+  String? _unlinkedNotice; // shown on the join screen after being removed
   ProtectionStatus _status = ProtectionStatus.unknown;
   bool _recentFlag = false; // a message was flagged while the app was open
   bool _askedBattery = false;
@@ -118,6 +120,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
         // stopped by checkLinked(). Show the join screen.
         _syncStarted = false;
         setState(() {
+          if (_linked == true) _unlinkedNotice = kUnlinkedNotice; // was linked a moment ago
           _linked = false;
           _pending = const [];
         });
@@ -293,7 +296,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             null => _linkError == null
                 ? const LoadingView()
                 : ErrorView(message: _linkError!, onRetry: _checkLinked),
-            false => JoinFamilyView(onJoined: _onJoined, onSignOut: _signOutFromJoin),
+            false => JoinFamilyView(onJoined: _onJoined, onSignOut: _signOutFromJoin, notice: _unlinkedNotice),
             true => _buildProtected(context),
           },
         ),

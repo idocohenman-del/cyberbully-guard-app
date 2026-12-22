@@ -76,3 +76,9 @@ JoinProblem explainJoinError({int? statusCode, required String message, bool net
   }
   return JoinProblem('Couldn\'t connect', message);
 }
+
+/// Shown on the join screen when a child who was linked no longer is.
+const kUnlinkedNotice =
+    'Your guardian removed this account from the family, or the family was deleted. '
+    'Protection on this phone has stopped. To turn it back on, ask your guardian for the '
+    'invite code and join again.';

@@ -10,13 +10,16 @@ import '../../widgets/common.dart';
 /// server's refusals into plain words. Protection is only set up after
 /// [onJoined] (see ChildHome).
 class JoinFamilyView extends StatefulWidget {
-  const JoinFamilyView({super.key, required this.onJoined, this.onSignOut});
+  const JoinFamilyView({super.key, required this.onJoined, this.onSignOut, this.notice});
 
   /// Called with the family id after POST /family/join succeeded.
   final Future<void> Function(String familyId) onJoined;
 
   /// "Wrong account?" link.
   final VoidCallback? onSignOut;
+
+  /// Why the child is here again (e.g. the guardian removed them), shown on top.
+  final String? notice;
 
   @override
   State<JoinFamilyView> createState() => _JoinFamilyViewState();
@@ -92,6 +95,10 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
                 textAlign: TextAlign.center,
                 style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
               ),
+              if (widget.notice != null) ...[
+                const SizedBox(height: Space.lg),
+                _ProblemCard(problem: JoinProblem('You\'re not connected any more', widget.notice!)),
+              ],
               const SizedBox(height: Space.xl),
               FadeSlideIn(
                 index: 1,
