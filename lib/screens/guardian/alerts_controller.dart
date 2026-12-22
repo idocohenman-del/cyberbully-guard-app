@@ -260,6 +260,21 @@ class AlertsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
+  /// Requests still in flight when the guardian signs out finish after the
+  /// home screen (and this controller) is gone: their updates are dropped.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   /// Reloads from the first page. Also pulls enough pages to cover the
   /// 14 days the dashboard compares (bounded, and a no-op on the current
   /// server, which returns everything in one response).
@@ -407,6 +422,10 @@ class AlertsController extends ChangeNotifier {
 
   Future<void> markRead(Alert a) async {
     if (a.isRead) return;
+    // Called from the alert screen's initState, i.e. while a route is being
+    // built: notify on the next turn, not in the middle of that build.
+    await Future<void>.delayed(Duration.zero);
+    if (a.isRead || _disposed) return;
     a.isRead = true;
     _changed();
     try {
