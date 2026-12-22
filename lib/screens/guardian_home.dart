@@ -238,6 +238,8 @@ class _GuardianHomeState extends State<GuardianHome>
 
     return Scaffold(
       appBar: AppBar(
+        // Thin line while the dashboard shows the saved copy and fresh data loads.
+        bottom: UpdatingBar(listenable: _alerts, isActive: () => _alerts.warmingUp),
         title: AnimatedSwitcher(
           duration: Motion.of(context, const Duration(milliseconds: 200)),
           child: Text(_titles[_tab], key: ValueKey<int>(_tab)),

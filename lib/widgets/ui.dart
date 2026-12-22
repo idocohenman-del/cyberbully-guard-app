@@ -1311,3 +1311,46 @@ class StepList extends StatelessWidget {
     );
   }
 }
+
+/// Thin progress line for the bottom of an AppBar: "showing saved data,
+/// fresh data is on its way". Invisible (and not animating) when idle.
+class UpdatingBar extends StatelessWidget implements PreferredSizeWidget {
+  const UpdatingBar({super.key, required this.listenable, required this.isActive});
+
+  /// Rebuilds when this notifies (e.g. the AlertsController).
+  final Listenable listenable;
+
+  /// Whether an update is running right now.
+  final bool Function() isActive;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(3);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: listenable,
+      builder: (context, _) {
+        final on = isActive();
+        return Semantics(
+          liveRegion: true,
+          label: on ? 'Updating' : null,
+          child: AnimatedOpacity(
+            opacity: on ? 1 : 0,
+            duration: Motion.of(context, Motion.medium),
+            child: SizedBox(
+              height: 3,
+              child: on
+                  ? LinearProgressIndicator(
+                      minHeight: 3,
+                      backgroundColor: Colors.transparent,
+                      color: context.colors.primary.withValues(alpha: 0.8),
+                    )
+                  : null,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
