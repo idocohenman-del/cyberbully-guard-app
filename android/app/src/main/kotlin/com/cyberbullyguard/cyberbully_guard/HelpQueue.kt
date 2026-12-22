@@ -21,8 +21,8 @@ object HelpQueue {
     private const val K_PENDING = "pending"
     private const val K_NOTE = "note"
     private const val K_AT = "queued_at"
+    private const val K_ATTEMPT = "attempt"
     private const val PATH = "/alerts/help"
-    private const val GIVE_UP_MS = 48L * 60 * 60 * 1000
 
     private val sending = AtomicBoolean(false)
 
@@ -40,8 +40,9 @@ object HelpQueue {
             .putBoolean(K_PENDING, true)
             .putString(K_NOTE, note?.trim()?.take(140)?.ifEmpty { null })
             .putLong(K_AT, System.currentTimeMillis())
+            .putInt(K_ATTEMPT, 0)
             .apply()
-        schedule(app)
+        schedule(app, 0L)
         send(app, null) // try right away; the job is the fallback
         NativeBridge.statusChanged()
         return true
@@ -64,45 +65,44 @@ object HelpQueue {
             return
         }
         Thread {
-            var retry = false
             try {
-                retry = sendBlocking(app)
+                sendBlocking(app)
             } finally {
                 sending.set(false)
-                done?.invoke(retry)
+                // Retries are scheduled here with our own backoff (HelpRetry), so the
+                // job itself never asks the system to retry.
+                done?.invoke(false)
             }
         }.start()
     }
 
-    /** Returns true if it should be tried again later. */
-    private fun sendBlocking(app: Context): Boolean {
+    private fun sendBlocking(app: Context) {
         val base = ProtectionPrefs.baseUrl(app)
         val token = ProtectionPrefs.token(app)
         if (base == null || token == null) {
             finish(app, sent = false, notified = 0)
-            return false
-        }
-        if (System.currentTimeMillis() - queuedAt(app) > GIVE_UP_MS) {
-            finish(app, sent = false, notified = 0)
-            return false
+            return
         }
         val body = JSONObject()
         p(app).getString(K_NOTE, null)?.let { body.put("note", it) }
-        return when (val r = ApiClient(base, token).post(PATH, body.toString())) {
-            is HttpResult.Ok -> {
-                val n = runCatching { JSONObject(r.body).optInt("notified_guardians", 0) }.getOrDefault(0)
+        val r = ApiClient(base, token).post(PATH, body.toString())
+        val code = when (r) {
+            is HttpResult.Ok -> r.code
+            is HttpResult.Error -> r.code
+            is HttpResult.Network -> null
+        }
+        when (HelpRetry.decide(code, System.currentTimeMillis() - queuedAt(app))) {
+            HelpRetry.Action.DONE -> {
+                val text = (r as? HttpResult.Ok)?.body.orEmpty()
+                val n = runCatching { JSONObject(text).optInt("notified_guardians", 0) }.getOrDefault(0)
                 finish(app, sent = true, notified = n)
-                false
             }
-            is HttpResult.Error -> when {
-                r.code == 408 || r.code == 429 || r.code >= 500 -> true
-                else -> {
-                    // 401/403/400: this phone can't send any more (signed out, removed).
-                    finish(app, sent = false, notified = 0)
-                    false
-                }
+            HelpRetry.Action.RETRY -> {
+                val attempt = p(app).getInt(K_ATTEMPT, 0)
+                p(app).edit().putInt(K_ATTEMPT, attempt + 1).apply()
+                schedule(app, HelpRetry.delayMs(attempt))
             }
-            is HttpResult.Network -> true
+            HelpRetry.Action.GIVE_UP -> finish(app, sent = false, notified = 0)
         }
     }
 
@@ -116,10 +116,11 @@ object HelpQueue {
     private fun scheduler(ctx: Context) =
         ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
 
-    private fun schedule(ctx: Context) {
+    /** Replaces any pending help job (same id): runs after [delayMs] once there is a network. */
+    private fun schedule(ctx: Context, delayMs: Long) {
         val info = JobInfo.Builder(JOB_HELP, ComponentName(ctx, ProtectionJobService::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setBackoffCriteria(10_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+            .setMinimumLatency(delayMs)
             .setPersisted(true)
             .build()
         runCatching { scheduler(ctx).schedule(info) }
