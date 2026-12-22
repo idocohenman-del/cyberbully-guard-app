@@ -170,11 +170,32 @@ class _CoachScreenState extends State<CoachScreen> {
             child: Column(
               children: [
                 for (final r in plan.resources)
-                  ListTile(
-                    leading: IconBadge(Icons.support_agent, color: context.brand.child),
-                    title: Text(r.name),
-                    subtitle: Text(r.when),
-                    trailing: SelectableText(r.contact, style: context.text.titleMedium),
+                  // Custom row: the contact can be long and must never push
+                  // the name out (large text).
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        IconBadge(Icons.support_agent, color: context.brand.child),
+                        const SizedBox(width: Space.lg),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(r.name, style: context.text.titleSmall),
+                              Text(r.when,
+                                  style: context.text.bodySmall
+                                      ?.copyWith(color: context.colors.onSurfaceVariant)),
+                              const SizedBox(height: Space.xxs),
+                              SelectableText(r.contact,
+                                  style: context.text.titleMedium
+                                      ?.copyWith(color: context.colors.primary)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
