@@ -9,6 +9,7 @@ import '../../services/protection_history.dart';
 import '../../services/server_features.dart';
 import '../../services/session.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 import 'alerts_controller.dart';
 import 'dashboard_tab.dart' show ChildSummary;
 import 'protection_timeline_screen.dart';
@@ -121,12 +122,27 @@ class _GuardianRemindersCardState extends State<GuardianRemindersCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 0),
-              child: Text('Follow up', style: context.text.titleMedium),
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.xs),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Follow up', style: context.text.titleMedium)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: context.brand.accentContainer,
+                      borderRadius: Radii.chip,
+                    ),
+                    child: Text('${list.length}',
+                        style: context.text.labelLarge?.copyWith(
+                            color: context.readable(context.brand.accent),
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
             ),
             for (final r in list.take(3))
               ListTile(
-                leading: Icon(
+                leading: IconBadge(
                   switch (r.kind) {
                     ReminderKind.helpRequest => Icons.volunteer_activism_outlined,
                     ReminderKind.needsReply => Icons.forum_outlined,
@@ -137,12 +153,15 @@ class _GuardianRemindersCardState extends State<GuardianRemindersCard> {
                       ? context.severity.high
                       : r.kind == ReminderKind.protectionOff
                           ? context.severity.medium
-                          : c.onSurfaceVariant,
+                          : c.primary,
                 ),
                 title: Text(r.title),
                 subtitle: Text(r.body),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _open(r),
+                trailing: Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),
+                onTap: () {
+                  tapFeedback();
+                  _open(r);
+                },
               ),
             if (list.length > 3)
               Padding(

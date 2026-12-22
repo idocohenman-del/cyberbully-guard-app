@@ -78,18 +78,20 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
           padding: const EdgeInsets.only(bottom: Space.xxl),
           children: [
             if (widget.childId == null && names.length > 1)
-              SizedBox(
-                height: 56,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
+                child: Row(
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(right: Space.sm),
                       child: ChoiceChip(
                         label: const Text('Everyone'),
                         selected: _childId == null,
-                        onSelected: (_) => setState(() => _childId = null),
+                        onSelected: (_) {
+                          selectFeedback();
+                          setState(() => _childId = null);
+                        },
                       ),
                     ),
                     for (final e in names.entries)
@@ -98,7 +100,10 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
                         child: ChoiceChip(
                           label: Text(e.value),
                           selected: _childId == e.key,
-                          onSelected: (_) => setState(() => _childId = e.key),
+                          onSelected: (_) {
+                            selectFeedback();
+                            setState(() => _childId = e.key);
+                          },
                         ),
                       ),
                   ],
@@ -106,36 +111,74 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
               ),
             const SectionHeader('PHONES NOW'),
             if (_error != null)
-              ListTile(
-                leading: Icon(Icons.cloud_off_outlined, color: context.colors.error),
-                title: Text(_error!),
-                trailing: TextButton(onPressed: _load, child: const Text('Retry')),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: TonalBanner(
+                  icon: Icons.cloud_off_outlined,
+                  text: _error!,
+                  color: context.colors.errorContainer,
+                  onColor: context.colors.onErrorContainer,
+                  action: TextButton(onPressed: _load, child: const Text('Retry')),
+                ),
               )
             else if (_devices == null)
-              const Padding(padding: EdgeInsets.all(Space.xl), child: LoadingView())
+              const Shimmer(child: Column(children: [SkeletonCard(), SkeletonCard()]))
             else if (devices.isEmpty)
-              const ListTile(
-                leading: Icon(Icons.phonelink_off),
-                title: Text('No paired phone'),
-                subtitle: Text('The child signs in on their phone and joins the family.'),
+              SettingsGroup(
+                children: [
+                  ListTile(
+                    leading: IconBadge(Icons.phonelink_off, color: context.colors.onSurfaceVariant),
+                    title: const Text('No paired phone'),
+                    subtitle: const Text('The child signs in on their phone and joins the family.'),
+                  ),
+                ],
               )
             else
-              for (final d in devices) _DeviceTile(d: d, showChild: _childId == null),
+              FadeSlideIn(
+                child: SettingsGroup(
+                  children: [
+                    for (final d in devices) _DeviceTile(d: d, showChild: _childId == null),
+                  ],
+                ),
+              ),
             const SectionHeader('CHANGES'),
             if (events.isEmpty)
-              const ListTile(
-                leading: Icon(Icons.history),
-                title: Text('No changes recorded yet'),
-                subtitle: Text('Each time you open the app it notes whether protection was on. '
-                    'Changes appear here.'),
+              SettingsGroup(
+                children: [
+                  ListTile(
+                    leading: IconBadge(Icons.history, color: context.colors.primary),
+                    title: const Text('No changes recorded yet'),
+                    subtitle: const Text(
+                        'Each time you open the app it notes whether protection was on. '
+                        'Changes appear here.'),
+                  ),
+                ],
               )
             else
-              for (var i = 0; i < events.length; i++)
-                _EventTile(
-                  e: events[i],
-                  name: _childId == null ? (names[events[i].childId] ?? 'Child') : null,
-                  last: i == events.length - 1,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < events.length; i++)
+                          FadeSlideIn(
+                            index: i,
+                            child: _EventTile(
+                              e: events[i],
+                              name: _childId == null
+                                  ? (names[events[i].childId] ?? 'Child')
+                                  : null,
+                              first: i == 0,
+                              last: i == events.length - 1,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
             Padding(
               padding: const EdgeInsets.all(Space.lg),
               child: Text(
@@ -170,7 +213,8 @@ class _DeviceTile extends StatelessWidget {
     final (icon, color, _) = _stateLook(context, d.protection.state);
     final seen = d.lastHeartbeatAt;
     return ListTile(
-      leading: Icon(icon, color: color),
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+      leading: IconBadge(icon, color: color),
       title: Text(showChild ? '${d.childName} · ${d.name}' : d.name),
       subtitle: Text([
         d.protection.label,
@@ -183,10 +227,11 @@ class _DeviceTile extends StatelessWidget {
 }
 
 class _EventTile extends StatelessWidget {
-  const _EventTile({required this.e, required this.name, required this.last});
+  const _EventTile({required this.e, required this.name, required this.last, this.first = false});
   final ProtectionEvent e;
   final String? name;
   final bool last;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
@@ -197,15 +242,30 @@ class _EventTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 56,
+            width: 64,
             child: Column(
               children: [
-                const SizedBox(height: Space.md),
-                Icon(icon, color: color, size: 22),
-                if (!last)
-                  Expanded(
-                    child: Container(width: 2, color: context.colors.outlineVariant),
+                Container(
+                  width: 2,
+                  height: Space.md,
+                  color: first ? Colors.transparent : context.colors.outlineVariant,
+                ),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color.withValues(alpha: context.isDark ? 0.22 : 0.14),
+                    border: Border.all(color: color.withValues(alpha: 0.5), width: 1.5),
                   ),
+                  child: Icon(icon, color: context.readable(color), size: 18),
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: last ? Colors.transparent : context.colors.outlineVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -215,7 +275,8 @@ class _EventTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name == null ? label : '$name: $label', style: context.text.bodyLarge),
+                  Text(name == null ? label : '$name: $label', style: context.text.titleSmall),
+                  const SizedBox(height: 2),
                   Text(when,
                       style: context.text.bodySmall
                           ?.copyWith(color: context.colors.onSurfaceVariant)),

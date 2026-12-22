@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/schedule_status.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 
 /// Top of Family settings: what quiet / school hours mean right now and when
 /// that changes next ("Quiet hours start at 22:00"). Follows the unsaved
@@ -68,16 +69,24 @@ class _ScheduleStatusTileState extends State<ScheduleStatusTile> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(status.holding ? Icons.bedtime_outlined : Icons.schedule,
-                color: c.onSecondaryContainer),
+            IconBadge(
+              status.holding ? Icons.bedtime_outlined : Icons.schedule,
+              color: c.onSecondaryContainer,
+              background: c.onSecondaryContainer.withValues(alpha: 0.10),
+              size: 36,
+            ),
             const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (nowText != null)
-                    Text(nowText,
-                        style: context.text.bodyMedium?.copyWith(color: c.onSecondaryContainer)),
+                    AnimatedSwitcher(
+                      duration: Motion.of(context, Motion.medium),
+                      child: Text(nowText,
+                          key: ValueKey<String>(nowText),
+                          style: context.text.titleSmall?.copyWith(color: c.onSecondaryContainer)),
+                    ),
                   if (next != null) ...[
                     const SizedBox(height: Space.xs),
                     Text('Next: ${next.label(now)}.',
