@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'offline_cache.dart';
+
 /// Why the user is being sent back to the login screen.
 enum LogoutReason { userRequested, sessionExpired }
 
@@ -159,6 +161,7 @@ class Session {
   }
 
   static Future<void> logout() async {
+    await OfflineCache.clearAll(); // the offline copy of alerts/family goes too
     await clear();
     _expired.add(LogoutReason.userRequested);
   }

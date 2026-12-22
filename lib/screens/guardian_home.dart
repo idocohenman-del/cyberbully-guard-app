@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/alert.dart';
 import '../services/api_service.dart';
+import '../services/family_snapshot.dart';
 import '../services/server_features.dart';
 import '../widgets/common.dart';
 import 'alert_detail_screen.dart';
@@ -13,6 +14,8 @@ import 'guardian/alerts_tab.dart';
 import 'guardian/checkins_screen.dart';
 import 'guardian/children_tab.dart';
 import 'guardian/dashboard_extras.dart';
+import 'guardian/guardian_reminders_card.dart';
+import 'guardian/offline_banner.dart';
 import 'guardian/dashboard_tab.dart';
 import 'guardian/reports_screen.dart';
 import 'settings_screen.dart';
@@ -107,21 +110,14 @@ class _GuardianHomeState extends State<GuardianHome>
       _familyError = null;
     });
     try {
-      final family = await ApiService.createFamily(); // idempotent
-      final results = await Future.wait([
-        ApiService.getFamily(),
-        ApiService.getRegisteredChildren(),
-      ]);
+      // Online: create-if-needed + members + registered children (and saves an
+      // offline copy). Offline: that copy, so the app still opens.
+      final snap = await FamilySnapshot.load();
       if (!mounted) return;
-      final members = results[0] as Map<String, dynamic>;
-      final regs = results[1] as List<dynamic>;
       setState(() {
-        _inviteCode = family['invite_code'] as String?;
-        _linked = ((members['children'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(ChildSummary.fromJson)
-            .toList();
-        _registered = regs.whereType<Map<String, dynamic>>().toList();
+        _inviteCode = snap.inviteCode;
+        _linked = snap.children.map(ChildSummary.fromJson).toList();
+        _registered = snap.registered;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _familyError = e.message);
@@ -205,7 +201,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
-            header: DashboardExtras(
+            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), DashboardExtras(
               controller: _alerts,
               inviteCode: _inviteCode,
               linked: _linked,
@@ -215,7 +211,7 @@ class _GuardianHomeState extends State<GuardianHome>
               onShowChildren: () => _selectTab(2),
               onOpenReports: ServerFeatures.has(ServerFeatures.wellbeing) ? _openReports : null,
               names: _names,
-            ),
+            )]),
           ),
           ),
           HeroMode(

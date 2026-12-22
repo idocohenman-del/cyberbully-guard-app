@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/alert.dart';
 import '../../services/api_service.dart';
+import '../../services/offline_cache.dart';
 import '../../theme/app_theme.dart';
 
 /// What the guardian has filtered the alert list down to.
@@ -196,6 +197,8 @@ class AlertsController extends ChangeNotifier {
   ApiException? _error;
   AlertFilter _filter = const AlertFilter();
   WeeklyStats? _stats;
+  DateTime? _offlineSavedAt;
+  List<Alert> _lastBulkRead = const [];
 
   List<Alert> get all => List.unmodifiable(_alerts);
   List<Alert> get visible => _alerts.where(_filter.matches).toList(growable: false);
@@ -207,6 +210,13 @@ class AlertsController extends ChangeNotifier {
   AlertFilter get filter => _filter;
   WeeklyStats get stats => _stats ??= WeeklyStats.from(_alerts);
   int get unreadCount => _alerts.where((a) => !a.isRead).length;
+
+  /// Showing the offline copy (no message text) saved at this time.
+  DateTime? get offlineSavedAt => _offlineSavedAt;
+  bool get showingCached => _offlineSavedAt != null;
+
+  /// The alerts the last "Mark all read" changed (for Undo).
+  bool get canUndoMarkAllRead => _lastBulkRead.isNotEmpty;
 
   /// Distinct values for the filter sheet, most frequent first.
   List<String> get apps => _distinct((a) => a.sourceApp);
@@ -279,12 +289,33 @@ class AlertsController extends ChangeNotifier {
         ..addAll(fresh);
       _hasMore = page.hasMore;
       _loadedOnce = true;
+      _offlineSavedAt = null;
+      OfflineCache.saveAlerts(fresh).ignore();
     } on ApiException catch (e) {
       _error = e;
+      if (e.isNetwork && (!_loadedOnce || showingCached)) await _restoreOffline(e);
     } finally {
       _loading = false;
       _changed();
     }
+  }
+
+  /// No connection and nothing (fresh) on screen: show the offline copy, and
+  /// say so in [error] (the alert list shows it as a banner with Retry).
+  Future<void> _restoreOffline(ApiException cause) async {
+    final cached = await OfflineCache.loadAlerts();
+    if (cached == null) return;
+    _alerts
+      ..clear()
+      ..addAll(cached.alerts);
+    _hasMore = false;
+    _loadedOnce = true;
+    _offlineSavedAt = cached.savedAt;
+    _error = ApiException(
+      '${cause.message} Showing what was saved ${savedAgo(cached.savedAt)}; '
+      'messages appear when you\'re back online.',
+      kind: ApiErrorKind.network,
+    );
   }
 
   Future<void> loadMore() async {
@@ -319,6 +350,7 @@ class AlertsController extends ChangeNotifier {
   /// go back to unread.
   Future<int> markAllRead() async {
     final targets = visible.where((a) => !a.isRead).toList();
+    _lastBulkRead = const [];
     if (targets.isEmpty) return 0;
     for (final a in targets) {
       a.isRead = true;
@@ -329,8 +361,38 @@ class AlertsController extends ChangeNotifier {
       final results = await Future.wait(targets.skip(i).take(4).map(_markOne));
       ok += results.where((r) => r).length;
     }
+    _lastBulkRead = targets.where((a) => a.isRead).toList(growable: false);
     if (ok < targets.length) _changed();
     return ok;
+  }
+
+  /// Undo for the last [markAllRead]: those alerts become unread again (on
+  /// the server too: status "new"). Returns how many were restored.
+  Future<int> undoMarkAllRead() async {
+    final targets = _lastBulkRead;
+    _lastBulkRead = const [];
+    if (targets.isEmpty) return 0;
+    for (final a in targets) {
+      a.isRead = false;
+    }
+    _changed();
+    var ok = 0;
+    for (var i = 0; i < targets.length; i += 4) {
+      final results = await Future.wait(targets.skip(i).take(4).map(_unmarkOne));
+      ok += results.where((r) => r).length;
+    }
+    if (ok < targets.length) _changed();
+    return ok;
+  }
+
+  Future<bool> _unmarkOne(Alert a) async {
+    try {
+      await ApiService.markAlertUnread(a.id);
+      return true;
+    } on ApiException {
+      a.isRead = true;
+      return false;
+    }
   }
 
   Future<bool> _markOne(Alert a) async {

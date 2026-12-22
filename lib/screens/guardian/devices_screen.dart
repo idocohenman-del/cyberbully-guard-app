@@ -4,6 +4,7 @@ import '../../models/family.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import 'protection_timeline_screen.dart';
 
 /// Every child phone paired with the family, with its protection health
 /// (from the phone's 6-hourly check-in) and a way to remove a lost phone.
@@ -63,7 +64,17 @@ class _DevicesScreenState extends State<DevicesScreen> {
   Widget build(BuildContext context) {
     final list = _devices;
     return Scaffold(
-      appBar: AppBar(title: const Text('Children\'s phones')),
+      appBar: AppBar(
+        title: const Text('Children\'s phones'),
+        actions: [
+          IconButton(
+            tooltip: 'Protection history',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const ProtectionTimelineScreen())),
+          ),
+        ],
+      ),
       body: StateSwitcher(
         stateKey: _error != null ? 'error' : (list == null ? 'loading' : 'list'),
         child: _error != null

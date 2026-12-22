@@ -131,3 +131,79 @@ class ScheduleStatus {
     );
   }
 }
+
+// ── Next change ("Quiet hours start at 22:00") ──────────────────────────────
+
+enum ScheduleEdge { quietStarts, quietEnds, schoolStarts, schoolEnds }
+
+class ScheduleChange {
+  const ScheduleChange(this.edge, this.at);
+  final ScheduleEdge edge;
+  final DateTime at;
+
+  /// "Quiet hours start at 22:00" / "School hours end Sun 14:00".
+  String label(DateTime now) {
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    final diff = day.difference(today).inDays;
+    final when = diff == 0
+        ? 'at $hh:$mm'
+        : diff == 1
+            ? 'tomorrow at $hh:$mm'
+            : '${_dayNames[serverWeekday(at)]} at $hh:$mm';
+    return switch (edge) {
+      ScheduleEdge.quietStarts => 'Quiet hours start $when',
+      ScheduleEdge.quietEnds => 'Quiet hours end $when',
+      ScheduleEdge.schoolStarts => 'School hours start $when',
+      ScheduleEdge.schoolEnds => 'School hours end $when',
+    };
+  }
+}
+
+/// The next time quiet or school hours start or end, within 8 days.
+/// null when neither is switched on.
+ScheduleChange? nextScheduleChange({
+  required Map<String, dynamic> quietHours,
+  required Map<String, dynamic> schoolHours,
+  required DateTime now,
+}) {
+  final candidates = <ScheduleChange>[];
+  DateTime atMinutes(DateTime day, int minutes) =>
+      DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
+  final today = DateTime(now.year, now.month, now.day);
+
+  final qs = parseHhmm(quietHours['start']);
+  final qe = parseHhmm(quietHours['end']);
+  if (quietHours['enabled'] == true && qs != null && qe != null && qs != qe) {
+    for (var d = 0; d <= 1; d++) {
+      final day = DateTime(today.year, today.month, today.day + d);
+      candidates
+        ..add(ScheduleChange(ScheduleEdge.quietStarts, atMinutes(day, qs)))
+        ..add(ScheduleChange(ScheduleEdge.quietEnds, atMinutes(day, qe)));
+    }
+  }
+
+  final ss = parseHhmm(schoolHours['start']);
+  final se = parseHhmm(schoolHours['end']);
+  final days = (schoolHours['days'] is List)
+      ? (schoolHours['days'] as List).whereType<int>().toSet()
+      : const <int>{};
+  if (schoolHours['enabled'] == true && ss != null && se != null && ss < se && days.isNotEmpty) {
+    for (var d = 0; d <= 7; d++) {
+      final day = DateTime(today.year, today.month, today.day + d);
+      if (!days.contains(serverWeekday(day))) continue;
+      candidates
+        ..add(ScheduleChange(ScheduleEdge.schoolStarts, atMinutes(day, ss)))
+        ..add(ScheduleChange(ScheduleEdge.schoolEnds, atMinutes(day, se)));
+    }
+  }
+
+  ScheduleChange? best;
+  for (final c in candidates) {
+    if (!c.at.isAfter(now)) continue;
+    if (best == null || c.at.isBefore(best.at)) best = c;
+  }
+  return best;
+}

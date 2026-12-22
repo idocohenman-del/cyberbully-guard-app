@@ -7,6 +7,7 @@ import '../../models/family.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import 'schedule_status_tile.dart';
 
 /// Per-family rules: what counts as an alert, when pushes may arrive, which
 /// apps are checked and how long data is kept. The server validates every
@@ -238,6 +239,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.xxl),
       children: [
+        ScheduleStatusTile(quietHours: qh, schoolHours: sh, pushMode: urgentOnly ? 'urgent_only' : 'instant'),
         // ── Notifications ──────────────────────────────────────────────────
         const SectionHeader('NOTIFICATIONS'),
         Padding(
