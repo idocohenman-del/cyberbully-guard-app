@@ -33,7 +33,8 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
   void dispose() {
     for (final e in _pendingAcks.entries) {
       e.value.cancel();
-      unawaited(_sendAck(e.key, quiet: true));
+      // Not _sendAck: no setState while the screen is being disposed.
+      unawaited(ApiService.ackCheckin(e.key).catchError((Object _) {}));
     }
     _pendingAcks.clear();
     super.dispose();
@@ -76,12 +77,12 @@ class _HelpHistoryScreenState extends State<HelpHistoryScreen> {
     if (mounted) setState(() => _all = _all?.unacknowledged(id));
   }
 
-  Future<void> _sendAck(String id, {bool quiet = false}) async {
+  Future<void> _sendAck(String id) async {
     if (mounted) setState(() => _busy.add(id));
     try {
       await ApiService.ackCheckin(id);
     } on ApiException catch (e) {
-      if (!mounted || quiet) return;
+      if (!mounted) return;
       setState(() => _all = _all?.unacknowledged(id)); // the child's app still says "not seen"
       showSnack(context, e.message);
     } finally {
