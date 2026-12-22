@@ -71,8 +71,16 @@ class _GuardianHomeState extends State<GuardianHome>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    FirebaseMessaging.instance.requestPermission();
     _refreshAll();
+    try {
+      _listenToPushes();
+    } catch (_) {
+      // Firebase isn't initialised (widget tests): the screen works without pushes.
+    }
+  }
+
+  void _listenToPushes() {
+    FirebaseMessaging.instance.requestPermission();
     // A push arrived while the app is open: refresh instead of polling.
     _fcmSub = FirebaseMessaging.onMessage.listen((m) {
       _alerts.refresh();
