@@ -64,6 +64,7 @@ class MainActivity : FlutterActivity() {
                         "helpPending" to HelpQueue.isPending(this),
                         "helpQueuedAt" to HelpQueue.queuedAt(this),
                         "helpNeedsApp" to HelpQueue.needsApp(this),
+                        "androidSdk" to Build.VERSION.SDK_INT,
                     )
                 )
                 "queueHelp" -> result.success(HelpQueue.queue(this, call.argument<String>("note")))
