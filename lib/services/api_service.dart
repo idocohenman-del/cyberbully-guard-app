@@ -167,6 +167,9 @@ class ApiService {
         throw _networkError(e.toString());
       } on HandshakeException catch (e) {
         throw _networkError('handshake: $e');
+      } on IOException catch (e) {
+        // HttpException and other I/O failures: a network problem, not a crash.
+        throw _networkError(e.toString());
       } on http.ClientException catch (e) {
         if (_retry.shouldRetryNetwork(method, attempt)) {
           await Future<void>.delayed(_retry.delay(attempt));

@@ -108,6 +108,8 @@ class ChildProtection {
     _running = run;
     try {
       await run;
+    } on ApiException {
+      // Handled inside; anything left is retried on the next sync.
     } finally {
       if (identical(_running, run)) _running = null;
     }
