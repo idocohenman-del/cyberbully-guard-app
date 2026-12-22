@@ -16,6 +16,7 @@ import 'package:cyberbully_guard/screens/guardian/coach_screen.dart';
 import 'package:cyberbully_guard/screens/guardian/devices_screen.dart';
 import 'package:cyberbully_guard/screens/guardian/family_settings_screen.dart';
 import 'package:cyberbully_guard/screens/guardian/guardians_screen.dart';
+import 'package:cyberbully_guard/screens/guardian/mark_read_dialog.dart';
 import 'package:cyberbully_guard/screens/guardian/remove_child_dialog.dart';
 import 'package:cyberbully_guard/screens/guardian/reports_screen.dart';
 import 'package:cyberbully_guard/services/api_service.dart';
@@ -330,6 +331,37 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       });
     });
+
+    for (final (unread, filtered) in const [(2500, true), (3, false)]) {
+      testWidgets('mark-read dialog, $unread unread (${v.key})', (tester) async {
+        await _expectClean(tester, () async {
+          await _pump(
+            tester,
+            Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: FilledButton(
+                    onPressed: () =>
+                        askMarkReadCount(context, unread: unread, filtered: filtered),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+            dark: dark,
+            textScale: scale,
+          );
+          await tester.tap(find.text('open'));
+          await tester.pump(const Duration(milliseconds: 300));
+        });
+        if (unread > kMarkReadChoiceAbove) {
+          expect(find.text('Newest $kMarkReadNewest'), findsOneWidget);
+          expect(find.text('All $unread'), findsOneWidget);
+        } else {
+          expect(find.text('Mark read'), findsOneWidget);
+        }
+      });
+    }
 
     testWidgets('remove-child dialog (${v.key})', (tester) async {
       await _expectClean(tester, () async {
