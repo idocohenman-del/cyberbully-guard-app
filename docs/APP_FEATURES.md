@@ -31,13 +31,13 @@ This file describes the Flutter app in this repository. The backend (FastAPI) is
 - **Works offline.** The app opens without internet and shows the last saved alert list and family, without message text.
 - **Children.** Add a child's profile, share the invite code, and send a check-in. Before you remove a child from the family, a confirmation explains what happens on their phone: protection stops at once, their app explains why, their account and existing alerts stay, and they can rejoin with the invite code.
 - **Account.** Download my data (saved to Downloads or shared), sign out on every phone, and delete the account. Sign-in and sign-up problems (wrong password, email already used, too many tries) are explained in plain words.
-- **About & privacy.** What is collected, what is kept and for how long, and how to export or delete it. It also shows the app version, the server version and whether the detection model is ready.
+- **About & privacy.** What is collected, what is kept and for how long, and how to export or delete it. It also shows the app version, the server version and whether the detection model is ready. "Copy diagnostics" puts a short report on the clipboard for bug reports: versions, Android level and, on a child's phone, the protection flags and times. It never includes messages, names, emails, passwords or keys.
 
 ### Child
 - **A calm status screen.** It shows that protection is on, what needs fixing (notification access, battery optimisation), and when the phone last checked in. It never shows a count of "bad" messages.
 - **Join your family.** It explains what the guardian must do first. Server refusals (profile missing, ID number mismatch, wrong code, already in another family) appear in plain words. If the child is removed from the family, the screen explains why protection stopped.
 - **"I need help"** quietly tells the guardian, with an optional short note. With no internet, the request is kept on the phone and sent automatically once the phone is online, even with the app closed. If the phone's key was revoked, it is sent with the child's own sign-in when the app opens.
-- **Test protection** checks the whole chain from one phone. The server runs its model on a fixed sample and the guardian receives a notification marked TEST. Test alerts are left out of all statistics.
+- **Test protection** checks the whole chain from one phone. The server runs its model on a fixed sample and the guardian receives a notification marked TEST. The result shows the server version and the model status. Test alerts are left out of all statistics.
 - **Get support.** Advice on trusted adults, Israeli helplines (ERAN 1201, the 105 online-safety hotline, police 100; the Call button only opens the dialer), and an offline "Block, report, get help" guide for WhatsApp, Instagram, TikTok and Snapchat.
 - **Answer a guardian's check-in** with one tap: "I'm OK", "Can we talk?" or "I need help".
 
