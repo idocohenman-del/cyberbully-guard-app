@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../services/child_onboarding.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 
 /// Shown on a child's phone until the account is in a family. Explains what
 /// the guardian has to do first, takes the invite code, and turns the
@@ -80,11 +81,7 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: Container(
-                  padding: const EdgeInsets.all(Space.xl),
-                  decoration: BoxDecoration(color: brand.childContainer, shape: BoxShape.circle),
-                  child: Icon(Icons.family_restroom, size: 56, color: brand.child),
-                ),
+                child: StatusOrb(icon: Icons.family_restroom, color: brand.child, size: 136),
               ),
               const SizedBox(height: Space.xl),
               Text('Join your family',
@@ -96,7 +93,10 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
                 style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
               ),
               const SizedBox(height: Space.xl),
-              _GuardianSteps(highlight: problem?.askGuardian ?? false),
+              FadeSlideIn(
+                index: 1,
+                child: _GuardianSteps(highlight: problem?.askGuardian ?? false),
+              ),
               const SizedBox(height: Space.xl),
               TextField(
                 controller: _ctrl,
@@ -104,7 +104,10 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
                 textAlign: TextAlign.center,
                 autocorrect: false,
                 enableSuggestions: false,
-                style: context.text.titleLarge?.copyWith(letterSpacing: 4),
+                style: context.text.headlineSmall?.copyWith(
+                  letterSpacing: 6,
+                  fontWeight: FontWeight.w800,
+                ),
                 maxLength: 20,
                 decoration: InputDecoration(
                   labelText: 'Invite code',
@@ -123,18 +126,34 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
                 },
                 onSubmitted: (_) => _join(),
               ),
-              if (problem != null) ...[
-                const SizedBox(height: Space.md),
-                _ProblemCard(problem: problem),
-              ],
+              AnimatedSize(
+                duration: Motion.of(context, Motion.medium),
+                curve: Motion.curve,
+                child: problem == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: Space.md),
+                        child: FadeSlideIn(child: _ProblemCard(problem: problem)),
+                      ),
+              ),
               const SizedBox(height: Space.lg),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: brand.child),
-                onPressed: _joining ? null : _join,
-                child: _joining
-                    ? const SizedBox.square(
-                        dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Connect'),
+                onPressed: _joining
+                    ? null
+                    : () {
+                        tapFeedback();
+                        _join();
+                      },
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: _joining
+                      ? const SizedBox.square(
+                          key: ValueKey('loading'),
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : const Text('Connect', key: ValueKey('idle')),
+                ),
               ),
               if (widget.onSignOut != null) ...[
                 const SizedBox(height: Space.sm),
@@ -157,17 +176,22 @@ class _GuardianSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     Widget step(int n, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.xs),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor: context.brand.child,
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: context.brand.calmGradient,
+                ),
                 child: Text('$n',
-                    style: context.text.labelMedium?.copyWith(color: Colors.white)),
+                    style: context.text.labelMedium
+                        ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(width: Space.md),
               Expanded(child: Text(text, style: context.text.bodyMedium)),
@@ -183,9 +207,11 @@ class _GuardianSteps extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.checklist, color: c.onSurfaceVariant, size: 20),
-                const SizedBox(width: Space.sm),
-                Text('What your guardian does first', style: context.text.titleSmall),
+                IconBadge(Icons.checklist, color: context.brand.child, size: 32),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Text('What your guardian does first', style: context.text.titleSmall),
+                ),
               ],
             ),
             const SizedBox(height: Space.sm),
@@ -211,6 +237,7 @@ class _ProblemCard extends StatelessWidget {
       liveRegion: true,
       child: Card(
         color: c.errorContainer,
+        shape: RoundedRectangleBorder(borderRadius: Radii.card),
         child: Padding(
           padding: const EdgeInsets.all(Space.lg),
           child: Row(
