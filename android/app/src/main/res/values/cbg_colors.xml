@@ -2,4 +2,6 @@
 <resources>
     <!-- Accent for push notifications (Firebase default_notification_color). -->
     <color name="cbg_notification_accent">#4338CA</color>
+    <!-- Android 12+ system splash background (night value in values-night). -->
+    <color name="cbg_splash_background">#3730A3</color>
 </resources>
