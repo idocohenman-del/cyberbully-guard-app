@@ -238,7 +238,7 @@ class _GuardianHomeState extends State<GuardianHome>
     return Scaffold(
       appBar: AppBar(
         title: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.of(context, const Duration(milliseconds: 200)),
           child: Text(_titles[_tab], key: ValueKey<int>(_tab)),
         ),
         actions: [
@@ -298,7 +298,7 @@ class _GuardianHomeState extends State<GuardianHome>
       ]),
       floatingActionButton: AnimatedScale(
         scale: _tab == 2 ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(context, const Duration(milliseconds: 200)),
         curve: Curves.easeOutCubic,
         child: _tab == 2
             ? FloatingActionButton.extended(

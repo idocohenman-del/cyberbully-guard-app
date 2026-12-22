@@ -293,7 +293,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 _register();
                               },
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
+                          duration: Motion.of(context, const Duration(milliseconds: 180)),
                           child: _loading
                               ? const SizedBox.square(
                                   key: ValueKey('loading'),
@@ -386,7 +386,7 @@ class _PasswordMeter extends StatelessWidget {
               for (var i = 0; i < 4; i++) ...[
                 Expanded(
                   child: AnimatedContainer(
-                    duration: Motion.fast,
+                    duration: Motion.of(context, Motion.fast),
                     height: 4,
                     decoration: BoxDecoration(
                       color: i < score ? color : context.colors.surfaceContainerHighest,
@@ -448,7 +448,7 @@ class _RoleCard extends StatelessWidget {
             },
             borderRadius: Radii.card,
             child: AnimatedContainer(
-              duration: Motion.medium,
+              duration: Motion.of(context, Motion.medium),
               curve: Motion.curve,
               padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.lg),
               decoration: BoxDecoration(
@@ -484,7 +484,7 @@ class _RoleCard extends StatelessWidget {
                     end: 0,
                     child: AnimatedScale(
                       scale: selected ? 1 : 0,
-                      duration: Motion.medium,
+                      duration: Motion.of(context, Motion.medium),
                       curve: Curves.easeOutBack,
                       child: Icon(Icons.check_circle_rounded, color: c.primary, size: 22),
                     ),

@@ -219,7 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     suffixIcon: IconButton(
                       tooltip: _obscure ? 'Show password' : 'Hide password',
                       icon: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 150),
+                        duration: Motion.of(context, const Duration(milliseconds: 150)),
                         child: Icon(
                           _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                           key: ValueKey<bool>(_obscure),
@@ -254,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           _login();
                         },
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
+                    duration: Motion.of(context, const Duration(milliseconds: 180)),
                     child: _loading
                         ? const SizedBox.square(
                             key: ValueKey('loading'),

@@ -454,7 +454,7 @@ class _DailyBars extends StatelessWidget {
                                 ),
                                 TweenAnimationBuilder<double>(
                                   tween: Tween<double>(begin: reduce ? h : 0, end: h),
-                                  duration: Duration(milliseconds: 420 + i * 40),
+                                  duration: Motion.of(context, Duration(milliseconds: 420 + i * 40)),
                                   curve: Motion.curve,
                                   builder: (context, value, _) => Container(
                                     height: value,
@@ -547,7 +547,7 @@ class _CategoryBars extends StatelessWidget {
                               ),
                               TweenAnimationBuilder<double>(
                                 tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
-                                duration: const Duration(milliseconds: 600),
+                                duration: Motion.of(context, const Duration(milliseconds: 600)),
                                 curve: Motion.curve,
                                 builder: (context, t, _) => Container(
                                   height: 10,

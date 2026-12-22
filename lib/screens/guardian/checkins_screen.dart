@@ -385,7 +385,7 @@ class _TemplateOption extends StatelessWidget {
           borderRadius: Radii.field,
           onTap: onTap,
           child: AnimatedContainer(
-            duration: Motion.fast,
+            duration: Motion.of(context, Motion.fast),
             curve: Motion.curve,
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
@@ -409,7 +409,7 @@ class _TemplateOption extends StatelessWidget {
                 ),
                 const SizedBox(width: Space.sm),
                 AnimatedSwitcher(
-                  duration: Motion.fast,
+                  duration: Motion.of(context, Motion.fast),
                   child: Icon(
                     selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
                     key: ValueKey<bool>(selected),

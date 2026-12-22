@@ -158,7 +158,7 @@ class _JoinFamilyViewState extends State<JoinFamilyView> {
                         _join();
                       },
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
+                  duration: Motion.of(context, const Duration(milliseconds: 180)),
                   child: _joining
                       ? const SizedBox.square(
                           key: ValueKey('loading'),

@@ -550,7 +550,7 @@ class _AddChildDialogState extends State<_AddChildDialog> {
                   _save();
                 },
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
+            duration: Motion.of(context, const Duration(milliseconds: 180)),
             child: _saving
                 ? const SizedBox.square(
                     key: ValueKey('saving'),

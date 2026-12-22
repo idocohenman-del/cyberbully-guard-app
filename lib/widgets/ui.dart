@@ -292,7 +292,7 @@ class FadeSlideIn extends StatelessWidget {
     final start = delayMs / totalMs;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
-      duration: Duration(milliseconds: totalMs),
+      duration: Motion.of(context, Duration(milliseconds: totalMs)),
       curve: Interval(start, 1, curve: Motion.curve),
       child: child,
       builder: (context, t, child) => Opacity(
@@ -339,7 +339,7 @@ class _PressScaleState extends State<PressScale> {
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         curve: Motion.curve,
         child: widget.child,
       ),
@@ -382,7 +382,7 @@ class AnimatedCount extends StatelessWidget {
     if (_reduceMotion(context)) return Text('$value', style: style);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: value.toDouble()),
-      duration: const Duration(milliseconds: 700),
+      duration: Motion.of(context, const Duration(milliseconds: 700)),
       curve: Motion.curve,
       builder: (context, v, _) => Text(
         '${v.round()}',
@@ -957,7 +957,7 @@ class _StatusOrbState extends State<StatusOrb> with SingleTickerProviderStateMix
               );
             },
             child: AnimatedContainer(
-              duration: Motion.medium,
+              duration: Motion.of(context, Motion.medium),
               width: size * 0.56,
               height: size * 0.56,
               decoration: BoxDecoration(
