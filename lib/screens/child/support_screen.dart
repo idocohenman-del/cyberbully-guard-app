@@ -73,7 +73,7 @@ class SupportScreen extends StatelessWidget {
                   const Divider(indent: 72),
                   ListTile(
                     leading: IconBadge(Icons.school_outlined, color: c.primary),
-                    title: const Text('Your school counselor or a teacher'),
+                    title: const Text('Your school counsellor or a teacher'),
                     subtitle: const Text('They deal with this often and can help at school.'),
                   ),
                   const Divider(indent: 72),

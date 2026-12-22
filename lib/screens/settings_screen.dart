@@ -222,7 +222,7 @@ class SettingsScreen extends StatelessWidget {
                         icon: Icons.supervisor_account_outlined,
                         color: brand.accent,
                         title: 'Guardians',
-                        subtitle: 'Invite a second parent or join a family',
+                        subtitle: 'Invite a second guardian or join a family',
                         onTap: () => Navigator.push(
                             context, MaterialPageRoute(builder: (_) => const GuardiansScreen())),
                       ),

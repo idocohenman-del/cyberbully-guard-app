@@ -60,7 +60,7 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
     final code = await promptText(
       context,
       title: 'Join another guardian\'s family',
-      body: 'Enter the code the other parent created in their app. '
+      body: 'Enter the code the other guardian created in their app. '
           'You will see the same children and alerts.',
       label: 'Guardian code',
       upperCase: true,
@@ -224,7 +224,7 @@ class _CodeCard extends StatelessWidget {
           icon: Icons.supervisor_account_outlined,
           title: 'Guardian code',
           subtitle: 'Works once, for 48 hours. It is shown only now: the server keeps only a '
-              'scrambled copy. The other parent opens Settings > Guardians > Join.',
+              'scrambled copy. The other guardian opens Settings > Guardians > Join.',
           footer: Container(
             padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
             decoration: BoxDecoration(
