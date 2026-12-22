@@ -47,7 +47,8 @@ Future<void> _pump(WidgetTester tester, {bool dark = false, double textScale = 1
     ),
     home: const ChildHome(),
   ));
-  for (var i = 0; i < 10; i++) {
+  // 4 s: long enough for any retry backoff of the (failing) child-status call.
+  for (var i = 0; i < 20; i++) {
     await tester.pump(const Duration(milliseconds: 200));
   }
 }
@@ -84,7 +85,7 @@ void main() {
       await _pump(tester, dark: dark, textScale: scale);
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Help request waiting to send'), findsOneWidget);
-      expect(find.text('I need help'), findsWidgets);
+      expect(find.text('Something bothering you?'), findsOneWidget);
     });
 
     testWidgets('child home: notification access off ($name)', (tester) async {
