@@ -72,7 +72,10 @@ class _GuardianHomeState extends State<GuardianHome>
     FirebaseMessaging.instance.requestPermission();
     _refreshAll();
     // A push arrived while the app is open: refresh instead of polling.
-    _fcmSub = FirebaseMessaging.onMessage.listen((_) => _alerts.refresh());
+    _fcmSub = FirebaseMessaging.onMessage.listen((m) {
+      _alerts.refresh();
+      if (protectionChildFromPush(m.data) != null) _loadFamily(); // phone health changed
+    });
     // Guardian tapped a push: open that alert (new servers send its id),
     // otherwise show the alert list.
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_openFromPush);
