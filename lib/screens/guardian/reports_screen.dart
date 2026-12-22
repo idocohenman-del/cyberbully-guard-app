@@ -180,7 +180,10 @@ class _WellbeingViewState extends State<_WellbeingView> with AutomaticKeepAliveC
           if (r.children.isEmpty)
             const SizedBox(
               height: 300,
-              child: MessageView(icon: Icons.people_outline, title: 'No children linked yet'),
+              child: MessageView(
+                  icon: Icons.family_restroom,
+                  badgeIcon: Icons.link_rounded,
+                  title: 'No children linked yet'),
             ),
           for (var i = 0; i < r.children.length; i++)
             FadeSlideIn(

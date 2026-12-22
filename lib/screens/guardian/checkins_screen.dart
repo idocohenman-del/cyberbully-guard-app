@@ -78,6 +78,7 @@ class _CheckinsScreenState extends State<CheckinsScreen> {
                   child: items.isEmpty
                       ? const MessageView(
                           icon: Icons.waving_hand_outlined,
+                          badgeIcon: Icons.chat_bubble_outline,
                           title: 'No check-ins yet',
                           body: 'A short "how are you?" now and then makes it easier for your child '
                               'to come to you when something is wrong.',

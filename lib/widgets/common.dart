@@ -29,6 +29,7 @@ class MessageView extends StatelessWidget {
     this.body,
     this.action,
     this.iconColor,
+    this.badgeIcon,
   });
 
   final IconData icon;
@@ -36,6 +37,9 @@ class MessageView extends StatelessWidget {
   final String? body;
   final Widget? action;
   final Color? iconColor;
+
+  /// Small secondary icon in the illustration (e.g. a check or a plus).
+  final IconData? badgeIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -51,25 +55,7 @@ class MessageView extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Soft double halo around the icon.
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: tint.withValues(alpha: context.isDark ? 0.10 : 0.07),
-                    ),
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: tint.withValues(alpha: context.isDark ? 0.18 : 0.13),
-                      ),
-                      child: Icon(icon, size: 40, color: tint),
-                    ),
-                  ),
+                  EmptyArt(icon: icon, color: tint, badgeIcon: badgeIcon),
                   const SizedBox(height: Space.xl),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
@@ -108,6 +94,7 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) => MessageView(
         icon: Icons.cloud_off_outlined,
         iconColor: context.colors.error,
+        badgeIcon: Icons.refresh_rounded,
         title: 'Something went wrong',
         body: message,
         action: SizedBox(

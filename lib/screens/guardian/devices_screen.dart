@@ -86,6 +86,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   child: list.isEmpty
                       ? const MessageView(
                           icon: Icons.phone_android,
+                          badgeIcon: Icons.link_rounded,
                           title: 'No phones yet',
                           body: 'A phone appears here once your child signs in on it and joins the family.',
                         )

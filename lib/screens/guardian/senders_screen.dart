@@ -108,6 +108,7 @@ class _SendersScreenState extends State<SendersScreen> {
                   child: list.isEmpty
                       ? const MessageView(
                           icon: Icons.person_search_outlined,
+                          badgeIcon: Icons.check_rounded,
                           title: 'No repeat senders',
                           body: 'Nobody has sent harmful messages in this period.',
                         )

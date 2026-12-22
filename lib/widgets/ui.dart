@@ -1049,3 +1049,102 @@ class SettingsTile extends StatelessWidget {
     );
   }
 }
+
+/// Friendly illustration for empty states, composed from icons and soft
+/// shapes only (no image assets): a tinted disc with the main icon, a small
+/// badge with [badgeIcon], and a few floating dots and sparkles.
+class EmptyArt extends StatelessWidget {
+  const EmptyArt({
+    super.key,
+    required this.icon,
+    this.color,
+    this.badgeIcon,
+    this.size = 140,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final IconData? badgeIcon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? context.colors.primary;
+    final fg = context.readable(tint);
+    final dark = context.isDark;
+    final accent = context.brand.accent;
+    Widget dot(double d, Color c, double a) => Container(
+          width: d,
+          height: d,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.withValues(alpha: a)),
+        );
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // outer halo
+            Positioned.fill(child: dot(size, tint, dark ? 0.10 : 0.07)),
+            // inner disc with a soft gradient
+            Center(
+              child: Container(
+                width: size * 0.66,
+                height: size * 0.66,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      tint.withValues(alpha: dark ? 0.30 : 0.20),
+                      tint.withValues(alpha: dark ? 0.14 : 0.08),
+                    ],
+                  ),
+                ),
+                child: Icon(icon, size: size * 0.30, color: fg),
+              ),
+            ),
+            // floating decorations
+            Positioned(top: size * 0.04, left: size * 0.12, child: dot(size * 0.07, accent, 0.55)),
+            Positioned(top: size * 0.16, right: size * 0.02, child: dot(size * 0.05, tint, 0.45)),
+            Positioned(
+              bottom: size * 0.10,
+              left: size * 0.02,
+              child: dot(size * 0.045, context.brand.child, 0.5),
+            ),
+            Positioned(
+              top: size * 0.0,
+              right: size * 0.20,
+              child: Icon(Icons.star_rounded, size: size * 0.11, color: accent.withValues(alpha: 0.7)),
+            ),
+            if (badgeIcon != null)
+              Positioned(
+                right: size * 0.10,
+                bottom: size * 0.10,
+                child: Container(
+                  width: size * 0.28,
+                  height: size * 0.28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: dark ? context.colors.surfaceContainerHigh : Colors.white,
+                    border: Border.all(color: tint.withValues(alpha: 0.35), width: 1.5),
+                    boxShadow: dark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: tint.withValues(alpha: 0.18),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                  ),
+                  child: Icon(badgeIcon, size: size * 0.15, color: fg),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

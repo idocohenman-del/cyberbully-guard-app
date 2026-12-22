@@ -99,12 +99,14 @@ class _AlertsTabState extends State<AlertsTab> {
                             ? MessageView(
                                 icon: Icons.verified_user_outlined,
                                 iconColor: context.brand.success,
+                                badgeIcon: Icons.favorite_rounded,
                                 title: 'No alerts',
                                 body: 'Nothing hurtful has been detected. '
                                     'Pull down to check again.',
                               )
                             : MessageView(
                                 icon: Icons.filter_alt_off_outlined,
+                                badgeIcon: Icons.search_rounded,
                                 title: 'No alerts match these filters',
                                 action: OutlinedButton.icon(
                                   onPressed: () => ctrl.setFilter(const AlertFilter()),

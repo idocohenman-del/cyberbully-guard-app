@@ -143,16 +143,36 @@ class _ProtectionTimelineScreenState extends State<ProtectionTimelineScreen> {
               ),
             const SectionHeader('CHANGES'),
             if (events.isEmpty)
-              SettingsGroup(
-                children: [
-                  ListTile(
-                    leading: IconBadge(Icons.history, color: context.colors.primary),
-                    title: const Text('No changes recorded yet'),
-                    subtitle: const Text(
-                        'Each time you open the app it notes whether protection was on. '
-                        'Changes appear here.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.xl),
+                    child: FadeSlideIn(
+                      child: Column(
+                        children: [
+                          EmptyArt(
+                            icon: Icons.timeline,
+                            badgeIcon: Icons.verified_user_outlined,
+                            color: context.brand.child,
+                            size: 112,
+                          ),
+                          const SizedBox(height: Space.lg),
+                          Text('No changes recorded yet',
+                              style: context.text.titleMedium, textAlign: TextAlign.center),
+                          const SizedBox(height: Space.xs),
+                          Text(
+                            'Each time you open the app it notes whether protection was on. '
+                            'Changes appear here.',
+                            textAlign: TextAlign.center,
+                            style: context.text.bodyMedium
+                                ?.copyWith(color: context.colors.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ],
+                ),
               )
             else
               Padding(

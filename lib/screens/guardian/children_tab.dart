@@ -102,9 +102,10 @@ class ChildrenTab extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(top: Space.xl),
               child: SizedBox(
-                height: 220,
+                height: 360,
                 child: MessageView(
-                  icon: Icons.people_outline,
+                  icon: Icons.family_restroom,
+                  badgeIcon: Icons.person_add_alt_1_rounded,
                   title: 'No children yet',
                   body: 'Tap "Add child" to register your child, then share the invite code.',
                 ),
