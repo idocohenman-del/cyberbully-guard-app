@@ -17,6 +17,7 @@ import 'guardian/children_tab.dart';
 import 'guardian/dashboard_extras.dart';
 import 'guardian/guardian_reminders_card.dart';
 import 'guardian/offline_banner.dart';
+import 'guardian/protection_timeline_screen.dart';
 import 'guardian/dashboard_tab.dart';
 import 'guardian/reports_screen.dart';
 import 'settings_screen.dart';
@@ -81,6 +82,15 @@ class _GuardianHomeState extends State<GuardianHome>
 
   Future<void> _openFromPush(RemoteMessage m) async {
     if (!mounted) return;
+    final child = protectionChildFromPush(m.data);
+    if (child != null) {
+      unawaited(_loadFamily());
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ProtectionTimelineScreen(childId: child, childName: _names[child])));
+      return;
+    }
     setState(() => _tab = 1);
     final refreshing = _alerts.refresh();
     final id = alertIdFromPush(m.data);

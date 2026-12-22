@@ -11,3 +11,11 @@ String? alertIdFromPush(Map<String, dynamic> data) {
   if (type != null && type != 'alert') return null;
   return id.trim();
 }
+
+/// The child whose protection-health push was tapped ("Protection may be
+/// off"), or null: {"type": "protection", "child_id": "...", "state": "off"}.
+String? protectionChildFromPush(Map<String, dynamic> data) {
+  if (data['type'] != 'protection') return null;
+  final id = data['child_id'];
+  return id is String && id.trim().isNotEmpty ? id.trim() : null;
+}
