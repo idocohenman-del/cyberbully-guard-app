@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../models/alert.dart';
+import '../../models/family.dart';
+import '../../services/api_service.dart';
+import '../../services/server_features.dart';
+import '../../services/weekly_summary.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
+import 'alerts_controller.dart';
+
+/// "This week at a glance": this week vs last week for the whole family, by
+/// category and by child, plus the server's plain-language lines and
+/// check-in/help counts (GET /reports/wellbeing). Counts only, no messages.
+class WeeklySummaryScreen extends StatefulWidget {
+  const WeeklySummaryScreen({super.key, required this.controller, this.onOpenReports});
+  final AlertsController controller;
+  final void Function(int tab)? onOpenReports;
+
+  @override
+  State<WeeklySummaryScreen> createState() => _WeeklySummaryScreenState();
+}
+
+class _WeeklySummaryScreenState extends State<WeeklySummaryScreen> {
+  WellbeingReport? _report;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReport();
+  }
+
+  Future<void> _loadReport() async {
+    if (!ServerFeatures.has(ServerFeatures.wellbeing)) return;
+    try {
+      final r = await ApiService.wellbeing(days: 7);
+      if (mounted) setState(() => _report = r);
+    } on ApiException {
+      // offline: the on-phone numbers below still work
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('This week')),
+      body: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) {
+          final s = WeeklySummary.build(widget.controller.all);
+          final c = context.colors;
+          final r = _report;
+          final help = r?.children.fold<int>(0, (n, k) => n + k.helpRequests) ?? 0;
+          final sent = r?.children.fold<int>(0, (n, k) => n + k.checkinsSent) ?? 0;
+          final answered = r?.children.fold<int>(0, (n, k) => n + k.checkinsAnswered) ?? 0;
+          return RefreshIndicator(
+            onRefresh: () async {
+              await Future.wait([widget.controller.refresh(), _loadReport()]);
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: Space.xxl),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(Space.lg),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text('${s.thisWeek}', style: context.text.displaySmall),
+                              const SizedBox(width: Space.sm),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: Space.xs),
+                                child: Text('alerts in 7 days', style: context.text.titleMedium),
+                              ),
+                              const Spacer(),
+                              _Trend(trend: s.trend),
+                            ],
+                          ),
+                          const SizedBox(height: Space.sm),
+                          for (final line in s.highlights())
+                            Padding(
+                              padding: const EdgeInsets.only(top: Space.xs),
+                              child: Text(line, style: context.text.bodyMedium),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (s.categories.isNotEmpty) ...[
+                  const SectionHeader('BY CATEGORY · THIS WEEK VS LAST'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                    child: Card(
+                      child: Column(
+                        children: [
+                          for (final cat in s.categories)
+                            ListTile(
+                              dense: true,
+                              title: Text(categoryName(cat.category)),
+                              subtitle: _Bars(
+                                  thisWeek: cat.thisWeek,
+                                  lastWeek: cat.lastWeek,
+                                  max: s.categories
+                                      .map((x) => x.thisWeek > x.lastWeek ? x.thisWeek : x.lastWeek)
+                                      .fold<int>(1, (m, v) => v > m ? v : m)),
+                              trailing: Text(
+                                '${cat.thisWeek} / ${cat.lastWeek}',
+                                style: context.text.labelLarge,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.lg, Space.xs, Space.lg, 0),
+                    child: Text('Numbers: this week / last week. An alert can have several categories.',
+                        style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                  ),
+                ],
+                if (s.children.length > 1) ...[
+                  const SectionHeader('BY CHILD'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                    child: Card(
+                      child: Column(
+                        children: [
+                          for (final k in s.children)
+                            ListTile(
+                              title: Text(k.name),
+                              subtitle: Text('${k.lastWeek} last week'
+                                  '${k.high > 0 ? ' · ${k.high} high severity' : ''}'),
+                              trailing: Text('${k.thisWeek}', style: context.text.titleLarge),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SectionHeader('THIS WEEK'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                  child: Card(
+                    child: Column(
+                      children: [
+                        _Fact('Reviewed (resolved)', '${s.reviewed} of ${s.thisWeek}'),
+                        if (s.busiestDay != null)
+                          _Fact('Busiest day', DateFormat('EEEE d MMM').format(s.busiestDay!)),
+                        if (s.topApp != null) _Fact('Most alerts on', s.topApp!),
+                        if (r != null) ...[
+                          _Fact('Asked you for help', '$help'),
+                          if (sent > 0) _Fact('Check-ins answered', '$answered of $sent'),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (r != null)
+                  for (final k in r.children)
+                    if (k.summary.isNotEmpty) ...[
+                      SectionHeader(k.firstName.toUpperCase()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                        child: Text(k.summary.join(' '), style: context.text.bodyMedium),
+                      ),
+                    ],
+                if (widget.onOpenReports != null)
+                  Padding(
+                    padding: const EdgeInsets.all(Space.lg),
+                    child: OutlinedButton.icon(
+                      onPressed: () => widget.onOpenReports!(1),
+                      icon: const Icon(Icons.insights),
+                      label: const Text('See patterns by app and time of day'),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                  child: Text(
+                    'Counted on this phone from the alerts it has loaded. Test alerts and alerts '
+                    'marked "not bullying" are left out.',
+                    textAlign: TextAlign.center,
+                    style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Trend extends StatelessWidget {
+  const _Trend({required this.trend});
+  final String trend;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, Color color, String label) = switch (trend) {
+      'up' => (Icons.trending_up, context.severity.medium, 'More than last week'),
+      'down' => (Icons.trending_down, context.brand.success, 'Fewer than last week'),
+      'new' => (Icons.fiber_new_outlined, context.severity.low, 'New this week'),
+      _ => (Icons.trending_flat, context.colors.onSurfaceVariant, 'About the same'),
+    };
+    return Tooltip(message: label, child: Icon(icon, color: color, size: 32, semanticLabel: label));
+  }
+}
+
+class _Bars extends StatelessWidget {
+  const _Bars({required this.thisWeek, required this.lastWeek, required this.max});
+  final int thisWeek;
+  final int lastWeek;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget bar(int v, Color color) => ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            value: max <= 0 ? 0 : v / max,
+            minHeight: 6,
+            color: color,
+            backgroundColor: c.surfaceContainerHighest,
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.xs),
+      child: Column(
+        children: [
+          bar(thisWeek, c.primary),
+          const SizedBox(height: Space.xxs),
+          bar(lastWeek, c.outline),
+        ],
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        dense: true,
+        title: Text(label),
+        trailing: Text(value, style: context.text.titleSmall),
+      );
+}
