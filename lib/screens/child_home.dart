@@ -51,7 +51,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     });
     _statusSub = ProtectionChannel.onStatusChanged.listen((_) => _refreshStatus());
     // A guardian's check-in arrived while the app is open: show it (no polling).
-    _pushSub = FirebaseMessaging.onMessage.listen((_) => _loadPending());
+    try {
+      _pushSub = FirebaseMessaging.onMessage.listen((_) => _loadPending());
+    } catch (_) {
+      // Firebase isn't initialised (widget tests): no live check-in pushes.
+    }
     _init();
   }
 
