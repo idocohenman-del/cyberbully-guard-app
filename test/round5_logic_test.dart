@@ -3,6 +3,7 @@
 // session-refresh guard.
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cyberbully_guard/services/app_toggles.dart';
 import 'package:cyberbully_guard/services/help_retry.dart';
 import 'package:cyberbully_guard/services/push_routes.dart';
 
@@ -41,5 +42,38 @@ void main() {
     expect(protectionChildFromPush({'type': 'alert', 'child_id': 'c1'}), isNull);
     expect(protectionChildFromPush({'type': 'protection'}), isNull);
     expect(alertIdFromPush({'type': 'protection', 'child_id': 'c1'}), isNull);
+  });
+
+  group('per-app quick toggles', () {
+    const all = ['WhatsApp', 'Instagram', 'TikTok'];
+
+    test('empty list means every app', () {
+      expect(isAppOn(const [], 'TikTok'), isTrue);
+      expect(isAppOn(const ['whatsapp'], 'WhatsApp'), isTrue);
+      expect(isAppOn(const ['WhatsApp'], 'TikTok'), isFalse);
+      expect(appsSummary(const [], all), 'All 3 apps are checked');
+      expect(appsSummary(const ['WhatsApp'], all), '1 of 3 apps are checked');
+    });
+
+    test('switching off from "all" lists the others', () {
+      expect(toggleApp(monitored: const [], all: all, app: 'TikTok', on: false),
+          ['WhatsApp', 'Instagram']);
+    });
+
+    test('switching the last missing app back on returns to "all"', () {
+      expect(toggleApp(monitored: const ['WhatsApp', 'Instagram'], all: all, app: 'tiktok', on: true),
+          isEmpty);
+      expect(toggleApp(monitored: const ['WhatsApp'], all: all, app: 'TikTok', on: true),
+          ['WhatsApp', 'TikTok']);
+    });
+
+    test('the last app cannot be switched off', () {
+      expect(toggleApp(monitored: const ['WhatsApp'], all: all, app: 'WhatsApp', on: false), isNull);
+    });
+
+    test('no duplicates', () {
+      expect(toggleApp(monitored: const ['WhatsApp'], all: all, app: 'whatsapp', on: true),
+          ['WhatsApp']);
+    });
   });
 }

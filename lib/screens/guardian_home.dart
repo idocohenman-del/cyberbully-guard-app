@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import 'alert_detail_screen.dart';
 import 'guardian/alerts_controller.dart';
 import 'guardian/alerts_tab.dart';
+import 'guardian/app_toggles_card.dart';
 import 'guardian/checkins_screen.dart';
 import 'guardian/children_tab.dart';
 import 'guardian/dashboard_extras.dart';
@@ -228,7 +229,7 @@ class _GuardianHomeState extends State<GuardianHome>
                 ? _openReports
                 : null,
             onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null,
-            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), DashboardExtras(
+            header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [OfflineBanner(controller: _alerts), GuardianRemindersCard(controller: _alerts, linked: _linked, onOpenCheckins: ServerFeatures.has(ServerFeatures.checkins) ? _openCheckins : null), const AppTogglesCard(), DashboardExtras(
               controller: _alerts,
               inviteCode: _inviteCode,
               linked: _linked,
