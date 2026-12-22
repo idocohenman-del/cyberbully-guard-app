@@ -1,5 +1,6 @@
 import 'package:cyberbully_guard/l10n/tr.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -29,8 +30,9 @@ void main() {
       locale: const Locale('he'),
       supportedLocales: supportedAppLocales,
       localizationsDelegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
       ],
       home: Builder(builder: (context) {
         dir = Directionality.of(context);
@@ -39,6 +41,6 @@ void main() {
       }),
     ));
     expect(text, 'התחברות');
-    expect(dir, isNotNull);
+    expect(dir, TextDirection.rtl);
   });
 }
