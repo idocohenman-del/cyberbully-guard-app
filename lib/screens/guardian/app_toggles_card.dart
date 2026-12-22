@@ -85,15 +85,31 @@ class _AppTogglesCardState extends State<AppTogglesCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              leading: const Icon(Icons.apps_outlined),
-              title: const Text('Apps checked'),
-              subtitle: Text(appsSummary(_monitored, all)),
-              trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
-              onTap: () => setState(() => _expanded = !_expanded),
+            Semantics(
+              expanded: _expanded,
+              child: ListTile(
+                leading: IconBadge(Icons.apps_outlined, color: context.colors.primary),
+                title: const Text('Apps checked'),
+                subtitle: Text(appsSummary(_monitored, all)),
+                trailing: AnimatedRotation(
+                  turns: _expanded ? 0.5 : 0,
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.curve,
+                  child: Icon(Icons.expand_more, color: context.colors.onSurfaceVariant),
+                ),
+                onTap: () {
+                  selectFeedback();
+                  setState(() => _expanded = !_expanded);
+                },
+              ),
             ),
-            if (_expanded)
-              Padding(
+            AnimatedSize(
+              duration: Motion.of(context, Motion.medium),
+              curve: Motion.curve,
+              alignment: Alignment.topCenter,
+              child: !_expanded
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
                 padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
                 child: Wrap(
                   spacing: Space.sm,
@@ -101,13 +117,29 @@ class _AppTogglesCardState extends State<AppTogglesCard> {
                   children: [
                     for (final app in all)
                       FilterChip(
+                        avatar: _busyApp == app
+                            ? const SizedBox.square(
+                                dimension: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : null,
+                        showCheckmark: _busyApp != app,
                         label: Text(app),
+                        tooltip: isAppOn(_monitored, app)
+                            ? 'Stop checking $app'
+                            : 'Check $app again',
                         selected: isAppOn(_monitored, app),
-                        onSelected: _busyApp == null ? (v) => _toggle(app, v) : null,
+                        onSelected: _busyApp == null
+                            ? (v) {
+                                selectFeedback();
+                                _toggle(app, v);
+                              }
+                            : null,
                       ),
                   ],
                 ),
               ),
+            ),
           ],
         ),
       ),
