@@ -27,7 +27,6 @@ class ApiException implements Exception {
 
   bool get isNetwork => kind == ApiErrorKind.network;
   bool get isAuth => kind == ApiErrorKind.auth;
-  bool get isUnsupported => kind == ApiErrorKind.unsupported;
 
   @override
   String toString() => message;
