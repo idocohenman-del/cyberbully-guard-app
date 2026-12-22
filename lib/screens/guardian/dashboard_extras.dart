@@ -403,11 +403,20 @@ class _InviteRow extends StatelessWidget {
             if (context.mounted) showSnack(context, 'Invite code copied.');
           },
         ),
-        FilledButton.icon(
-          onPressed: onShare,
-          icon: const Icon(Icons.share_outlined, size: 18),
-          label: const Text('Share'),
-        ),
+        // Narrow screen or large text: icon-only so the code keeps its room.
+        if (MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.textScalerOf(context).scale(14) > 16)
+          IconButton.filled(
+            tooltip: 'Share invite code',
+            onPressed: onShare,
+            icon: const Icon(Icons.share_outlined),
+          )
+        else
+          FilledButton.icon(
+            onPressed: onShare,
+            icon: const Icon(Icons.share_outlined, size: 18),
+            label: const Text('Share'),
+          ),
       ],
     );
   }

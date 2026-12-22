@@ -81,7 +81,10 @@ class _CoachScreenState extends State<CoachScreen> {
       children: [
         Text('How old is $name?', style: context.text.titleSmall),
         const SizedBox(height: Space.sm),
-        SegmentedButton<String>(
+        // Scrolls sideways if the age bands don't fit (large text, small phone).
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<String>(
           showSelectedIcon: false,
           segments: [for (final b in plan.ageBands) ButtonSegment(value: b, label: Text(b))],
           selected: {plan.ageBand},
@@ -89,6 +92,7 @@ class _CoachScreenState extends State<CoachScreen> {
             selectFeedback();
             _setAge(v.first);
           },
+        ),
         ),
         const SizedBox(height: Space.xs),
         Text('Saved on this phone only.', style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant)),

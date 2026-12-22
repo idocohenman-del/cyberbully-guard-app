@@ -536,7 +536,13 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                           padding: const EdgeInsets.only(bottom: Space.sm),
                           child: Row(
                             children: [
-                              SizedBox(width: 110, child: Text(_bandShort(b.band), style: context.text.bodySmall)),
+                              SizedBox(
+                                width: 110,
+                                child: Text(_bandShort(b.band),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.bodySmall),
+                              ),
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(3),
@@ -550,7 +556,11 @@ class _InsightsViewState extends State<_InsightsView> with AutomaticKeepAliveCli
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 32, child: Text('${b.alerts}', textAlign: TextAlign.end)),
+                              SizedBox(
+                                width: 40,
+                                child: Text('${b.alerts}',
+                                    maxLines: 1, textAlign: TextAlign.end),
+                              ),
                             ],
                           ),
                         ),

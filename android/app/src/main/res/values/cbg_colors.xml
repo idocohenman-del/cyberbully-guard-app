@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accent for push notifications (Firebase default_notification_color). -->
+    <color name="cbg_notification_accent">#4338CA</color>
+</resources>
