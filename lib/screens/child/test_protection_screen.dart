@@ -83,10 +83,16 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
               style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
             ),
             const SizedBox(height: Space.lg),
-            if (_ran && !_running) ...[
-              _VerdictBanner(state: overall),
-              const SizedBox(height: Space.lg),
-            ],
+            AnimatedSize(
+              duration: Motion.of(context, Motion.medium),
+              curve: Motion.curve,
+              child: (_ran && !_running)
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: Space.lg),
+                      child: FadeSlideIn(child: _VerdictBanner(state: overall)),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
             const SectionHeader('ON THIS PHONE'),
             Card(
               child: Column(
@@ -102,29 +108,53 @@ class _TestProtectionScreenState extends State<TestProtectionScreen> {
             const SectionHeader('THROUGH THE SERVER'),
             Card(
               child: _running
-                  ? const Padding(
-                      padding: EdgeInsets.all(Space.xl),
-                      child: LoadingView(
-                          message: 'Sending a test... the server may take up to a minute to wake up.'),
+                  ? Padding(
+                      padding: const EdgeInsets.all(Space.lg),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Sending a test... the server may take up to a minute to wake up.',
+                              style: context.text.bodyMedium,
+                            ),
+                            const SizedBox(height: Space.md),
+                            ClipRRect(
+                              borderRadius: Radii.chip,
+                              child: LinearProgressIndicator(
+                                minHeight: 6,
+                                color: context.brand.child,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     )
                   : _serverError != null
                       ? ListTile(
-                          leading: Icon(Icons.error_outline, color: context.colors.error),
+                          leading: IconBadge(Icons.error_outline, color: context.colors.error),
                           title: const Text('The test couldn\'t be sent'),
                           subtitle: Text(_serverError!),
                         )
                       : _server.isEmpty
-                          ? const ListTile(
-                              leading: Icon(Icons.play_circle_outline),
-                              title: Text('Not run yet'),
-                              subtitle: Text('Tap "Send a test alert" below.'),
+                          ? ListTile(
+                              leading: IconBadge(Icons.play_circle_outline,
+                                  color: context.colors.onSurfaceVariant),
+                              title: const Text('Not run yet'),
+                              subtitle: const Text('Tap "Send a test alert" below.'),
                             )
                           : Column(children: [for (final c in _server) _CheckTile(check: c)]),
             ),
             const SizedBox(height: Space.xl),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: context.brand.child),
-              onPressed: _running ? null : _run,
+              onPressed: _running
+                  ? null
+                  : () {
+                      tapFeedback();
+                      _run();
+                    },
               icon: const Icon(Icons.send_outlined),
               label: Text(_ran ? 'Send another test' : 'Send a test alert'),
             ),
@@ -161,12 +191,13 @@ class _VerdictBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(Space.lg),
         decoration: BoxDecoration(
-          color: color.withAlpha(36),
+          color: color.withValues(alpha: context.isDark ? 0.18 : 0.12),
           borderRadius: Radii.card,
+          border: Border.all(color: color.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 32),
+            IconBadge(icon, color: color, size: 44),
             const SizedBox(width: Space.md),
             Expanded(child: Text(text, style: context.text.titleMedium)),
           ],
@@ -190,10 +221,20 @@ class _CheckTile extends StatelessWidget {
       CheckState.skipped => (Icons.remove_circle_outline, context.colors.outline),
     };
     return ListTile(
-      leading: Icon(icon, color: color),
+      leading: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.medium),
+        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+        child: IconBadge(icon, key: ValueKey<CheckState>(check.state), color: color, size: 36),
+      ),
       title: Text(check.title),
       subtitle: Text(check.detail),
-      trailing: onFix == null ? null : TextButton(onPressed: onFix, child: const Text('Fix')),
+      trailing: onFix == null
+          ? null
+          : FilledButton.tonal(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 40)),
+              onPressed: onFix,
+              child: const Text('Fix'),
+            ),
     );
   }
 }
