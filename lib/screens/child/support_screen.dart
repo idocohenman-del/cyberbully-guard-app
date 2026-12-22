@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+
+import '../../services/native_actions.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
+
+/// Calm, generic support for the child. No tracking, nothing sent anywhere:
+/// the "Call" buttons only open the phone's dialer with the number filled in.
+class SupportScreen extends StatelessWidget {
+  const SupportScreen({super.key, this.onAskGuardian});
+
+  /// Opens the "I need help" sheet (hidden when the server has no help button).
+  final VoidCallback? onAskGuardian;
+
+  static const _lines = <_Line>[
+    _Line('1201', 'ERAN', 'Emotional support. Talk to someone, about anything.',
+        Icons.support_agent_outlined),
+    _Line('105', 'Online safety hotline', 'For kids hurt, threatened or blackmailed online.',
+        Icons.shield_moon_outlined),
+    _Line('100', 'Police', 'If you are in danger right now.', Icons.local_police_outlined),
+  ];
+
+  Future<void> _call(BuildContext context, String number) async {
+    final ok = await NativeActions.dial(number);
+    if (!ok && context.mounted) showSnack(context, 'Call $number from your phone app.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final brand = context.brand;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Get support')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(Space.lg),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(Space.lg),
+              decoration: BoxDecoration(color: brand.childContainer, borderRadius: Radii.card),
+              child: Row(
+                children: [
+                  Icon(Icons.favorite_outline, color: brand.child, size: 32),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: Text(
+                      'Nobody deserves to be treated badly. If something online upset you, '
+                      'it\'s not your fault, and talking about it helps.',
+                      style: context.text.bodyLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onAskGuardian != null) ...[
+              const SizedBox(height: Space.lg),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.child,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  onAskGuardian!();
+                },
+                icon: const Icon(Icons.volunteer_activism_outlined),
+                label: const Text('Tell my guardian I need help'),
+              ),
+            ],
+            const SectionHeader('TALK TO SOMEONE YOU TRUST'),
+            const Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.family_restroom),
+                    title: Text('A parent or family member'),
+                    subtitle: Text('Someone at home you feel safe with.'),
+                  ),
+                  Divider(),
+                  ListTile(
+                    leading: Icon(Icons.school_outlined),
+                    title: Text('Your school counselor or a teacher'),
+                    subtitle: Text('They deal with this often and can help at school.'),
+                  ),
+                  Divider(),
+                  ListTile(
+                    leading: Icon(Icons.groups_outlined),
+                    title: Text('A good friend'),
+                    subtitle: Text('Going together to an adult can make it easier.'),
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('HELPLINES IN ISRAEL'),
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < _lines.length; i++) ...[
+                    if (i > 0) const Divider(),
+                    ListTile(
+                      leading: Icon(_lines[i].icon, color: brand.child),
+                      title: Text('${_lines[i].name} · ${_lines[i].number}'),
+                      subtitle: Text(_lines[i].about),
+                      trailing: FilledButton.tonalIcon(
+                        onPressed: () => _call(context, _lines[i].number),
+                        icon: const Icon(Icons.call_outlined, size: 18),
+                        label: const Text('Call'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SectionHeader('IF SOMEONE IS HURTING YOU ONLINE'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final tip in const [
+                      'You don\'t have to answer. Replying often makes it worse.',
+                      'Take a screenshot, so there is proof later.',
+                      'Block the person and report them in the app.',
+                      'Never send photos or money because someone pressures or threatens you.',
+                      'Tell an adult you trust, even if you were told not to.',
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.check, size: 18, color: brand.child),
+                            const SizedBox(width: Space.sm),
+                            Expanded(child: Text(tip, style: context.text.bodyMedium)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.lg),
+            Text(
+              'This page sends nothing. Calls are made from your own phone app.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Line {
+  const _Line(this.number, this.name, this.about, this.icon);
+  final String number;
+  final String name;
+  final String about;
+  final IconData icon;
+}

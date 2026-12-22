@@ -13,6 +13,10 @@ import '../services/session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'child/battery_setup_screen.dart';
+import 'child/join_family_view.dart';
+import 'child/notification_access_sheet.dart';
+import 'child/support_screen.dart';
+import 'child/test_protection_screen.dart';
 import 'settings_screen.dart';
 
 /// The child's screen. Goal: calm and clear. It says whether protection is
@@ -26,11 +30,9 @@ class ChildHome extends StatefulWidget {
 }
 
 class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
-  final _inviteCtrl = TextEditingController();
-
   bool? _linked; // null = still checking
-  bool _joining = false;
-  String? _joinError;
+  String? _linkError; // couldn't ask the server and nothing cached
+  bool _syncStarted = false;
   ProtectionStatus _status = ProtectionStatus.unknown;
   bool _recentFlag = false; // a message was flagged while the app was open
   bool _askedBattery = false;
@@ -59,7 +61,6 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     _verdictSub?.cancel();
     _statusSub?.cancel();
     _pushSub?.cancel();
-    _inviteCtrl.dispose();
     super.dispose();
   }
 
@@ -73,38 +74,97 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   }
 
   Future<void> _init() async {
-    // Pair this phone if needed (device token) and hand the native sender its
-    // token, app filter and the optional endpoints the server has. Idempotent.
-    unawaited(ChildProtection.syncNative().then((_) {
-      if (mounted) setState(() {});
-      _loadPending();
-    }));
-    if (await Session.familyId() != null && mounted) setState(() => _linked = true);
+    // A cached family id = linked last time: show protection right away and
+    // let the server confirm. Nothing is paired before the child is linked.
+    if (await Session.familyId() != null) {
+      if (mounted) setState(() => _linked = true);
+      _startProtection();
+    }
     await _refreshStatus();
     await _checkLinked();
   }
 
+  /// Pair this phone if needed (device token) and hand the native sender its
+  /// token, app filter and the optional endpoints the server has. Idempotent.
+  void _startProtection({bool forcePair = false}) {
+    if (_syncStarted && !forcePair) return;
+    _syncStarted = true;
+    unawaited(ChildProtection.syncNative(forcePair: forcePair).then((_) async {
+      await _refreshStatus();
+      await _loadPending();
+    }));
+  }
+
   Future<void> _checkLinked() async {
-    try {
-      final s = await ApiService.getChildStatus();
-      if (!mounted) return;
-      if (s == null) {
-        setState(() => _linked = false);
-      } else {
-        await Session.setFamilyId(s['family_id'] as String);
-        if (mounted) setState(() => _linked = true);
+    if (_checkingLink) return;
+    if (mounted && _linkError != null) setState(() => _linkError = null);
+    _checkingLink = true;
+    final state =
+        await ChildProtection.checkLinked().whenComplete(() => _checkingLink = false);
+    if (!mounted) return;
+    switch (state) {
+      case LinkState.linked:
+        setState(() => _linked = true);
         _afterLinked();
+        if (_status.notLinked) _syncStarted = false; // stale native flag: configure again
+        _startProtection();
         unawaited(_loadPending());
-      }
-    } on ApiException {
-      // Offline: keep the cached answer. If we have none, show the join form.
-      if (mounted && _linked == null) setState(() => _linked = false);
+      case LinkState.notLinked:
+        // Never joined, or the guardian removed this child: protection was
+        // stopped by checkLinked(). Show the join screen.
+        _syncStarted = false;
+        setState(() {
+          _linked = false;
+          _pending = const [];
+        });
+        await _refreshStatus();
+      case LinkState.unknown:
+        // Offline: keep the cached answer. With none, say so and offer a retry.
+        if (_linked == null) {
+          setState(() => _linkError =
+              'Couldn\'t reach the server to check your family. Check your internet and try again.');
+        }
     }
   }
 
+  Future<void> _onJoined(String familyId) async {
+    await Session.setFamilyId(familyId);
+    if (!mounted) return;
+    setState(() => _linked = true);
+    showSnack(context, 'Connected to your family. Protection is starting.');
+    _afterLinked();
+    // Now that the phone belongs to a family it can be paired (afresh).
+    _startProtection(forcePair: true);
+  }
+
+  Future<void> _signOutFromJoin() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text('You can sign in with another account afterwards.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton.tonal(
+              onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ApiService.signOutOnServer().timeout(const Duration(seconds: 8), onTimeout: () {});
+    await ProtectionChannel.clear();
+    await Session.logout(); // main.dart navigates to login
+  }
+
+  bool _checkingLink = false;
+
   Future<void> _refreshStatus() async {
     final s = await ProtectionChannel.status();
-    if (mounted) setState(() => _status = s);
+    if (!mounted) return;
+    setState(() => _status = s);
+    // The native sender got "not linked" (400): the guardian may have removed
+    // this child. Ask the server instead of showing "protected".
+    if (s.notLinked && _linked == true && !_checkingLink) unawaited(_checkLinked());
   }
 
   Future<void> _loadPending() async {
@@ -156,36 +216,23 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  Future<void> _join() async {
-    final code = _inviteCtrl.text.trim().toUpperCase();
-    if (code.length < 4) {
-      setState(() => _joinError = 'Enter the code from your guardian\'s app.');
-      return;
-    }
-    setState(() {
-      _joining = true;
-      _joinError = null;
-    });
-    try {
-      final data = await ApiService.joinFamily(code);
-      await Session.setFamilyId(data['family_id'] as String);
-      if (!mounted) return;
-      setState(() => _linked = true);
-      _afterLinked();
-      // Now that the phone belongs to a family it can be paired.
-      await ChildProtection.syncNative();
-      await _refreshStatus();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _joinError = e.message);
-    } finally {
-      if (mounted) setState(() => _joining = false);
-    }
+  Future<void> _enableAccess() async {
+    await showNotificationAccessSheet(context);
+    _askedBattery = false;
+    await _refreshStatus();
   }
 
-  Future<void> _enableAccess() async {
-    await ProtectionChannel.openNotificationAccessSettings();
-    _askedBattery = false;
+  Future<void> _openTest() async {
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const TestProtectionScreen()));
+    await _refreshStatus();
   }
+
+  void _openSupport() => Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => SupportScreen(onAskGuardian: _canAskHelp ? _askForHelp : null)),
+      );
 
   static const _kBatteryPromptShown = 'battery_prompt_shown';
 
@@ -236,8 +283,10 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       ),
       body: SafeArea(
         child: switch (_linked) {
-          null => const LoadingView(),
-          false => _buildJoin(context),
+          null => _linkError == null
+              ? const LoadingView()
+              : ErrorView(message: _linkError!, onRetry: _checkLinked),
+          false => JoinFamilyView(onJoined: _onJoined, onSignOut: _signOutFromJoin),
           true => _buildProtected(context),
         },
       ),
@@ -333,6 +382,14 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             const SizedBox(height: Space.lg),
             _KindNote(onHelp: _canAskHelp ? _askForHelp : null),
           ],
+          if (!_recentFlag) ...[
+            const SizedBox(height: Space.xl),
+            _HelpCard(
+              onHelp: _canAskHelp ? _askForHelp : null,
+              onOk: _canAskHelp && ServerFeatures.has(ServerFeatures.checkinsPending) ? _sayOk : null,
+              onSupport: _openSupport,
+            ),
+          ],
           const SectionHeader('CHECKLIST'),
           Card(
             child: Column(
@@ -367,29 +424,17 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                   title: const Text('Last check'),
                   subtitle: Text(_syncText(s)),
                 ),
+                const Divider(),
+                ListTile(
+                  leading: Icon(Icons.fact_check_outlined, color: brand.child),
+                  title: const Text('Test protection'),
+                  subtitle: const Text('Check that alerts reach your guardian'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openTest,
+                ),
               ],
             ),
           ),
-          if (_canAskHelp && !_recentFlag) ...[
-            const SizedBox(height: Space.xl),
-            OutlinedButton.icon(
-              onPressed: _askForHelp,
-              icon: const Icon(Icons.volunteer_activism_outlined),
-              label: const Text('I need help'),
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              'Quietly lets your guardian know you\'d like to talk.',
-              textAlign: TextAlign.center,
-              style: context.text.bodySmall?.copyWith(color: c.onSurfaceVariant),
-            ),
-            if (ServerFeatures.has(ServerFeatures.checkinsPending))
-              TextButton.icon(
-                onPressed: _sayOk,
-                icon: const Icon(Icons.sentiment_satisfied_alt),
-                label: const Text('Let them know I\'m OK'),
-              ),
-          ],
           const SizedBox(height: Space.xl),
         ],
       ),
@@ -434,62 +479,62 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       );
     }
   }
+}
 
-  // ── Not linked: join a family ──────────────────────────────────────────────
+/// "I need help", always visible near the top: one big button, a quieter
+/// "I'm OK", and a way to the support page.
+class _HelpCard extends StatelessWidget {
+  const _HelpCard({required this.onHelp, required this.onOk, required this.onSupport});
+  final VoidCallback? onHelp;
+  final VoidCallback? onOk;
+  final VoidCallback onSupport;
 
-  Widget _buildJoin(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final brand = context.brand;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Space.xl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(Space.xl),
-                  decoration: BoxDecoration(color: brand.childContainer, shape: BoxShape.circle),
-                  child: Icon(Icons.family_restroom, size: 56, color: brand.child),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Something bothering you?', style: context.text.titleMedium),
+            const SizedBox(height: Space.xs),
+            Text(
+              onHelp != null
+                  ? 'Quietly let your guardian know you\'d like to talk. Nobody else is told.'
+                  : 'Talk to your guardian or another adult you trust.',
+              style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: Space.md),
+            if (onHelp != null)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.child,
+                  minimumSize: const Size.fromHeight(52),
                 ),
+                onPressed: onHelp,
+                icon: const Icon(Icons.volunteer_activism_outlined),
+                label: const Text('I need help'),
               ),
-              const SizedBox(height: Space.xl),
-              Text('Connect with your guardian',
-                  style: context.text.headlineSmall, textAlign: TextAlign.center),
-              const SizedBox(height: Space.sm),
-              Text(
-                'Ask them for the invite code shown in their app.',
-                textAlign: TextAlign.center,
-                style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: Space.xl),
-              TextField(
-                controller: _inviteCtrl,
-                textCapitalization: TextCapitalization.characters,
-                textAlign: TextAlign.center,
-                style: context.text.titleLarge?.copyWith(letterSpacing: 4),
-                maxLength: 16,
-                decoration: InputDecoration(
-                  labelText: 'Invite code',
-                  hintText: 'AB12CD34',
-                  counterText: '',
-                  errorText: _joinError,
-                  prefixIcon: const Icon(Icons.vpn_key_outlined),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: Space.sm,
+              children: [
+                if (onOk != null)
+                  TextButton.icon(
+                    onPressed: onOk,
+                    icon: const Icon(Icons.sentiment_satisfied_alt),
+                    label: const Text('Let them know I\'m OK'),
+                  ),
+                TextButton.icon(
+                  onPressed: onSupport,
+                  icon: const Icon(Icons.support_outlined),
+                  label: const Text('Other ways to get support'),
                 ),
-                onSubmitted: (_) => _join(),
-              ),
-              const SizedBox(height: Space.lg),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: brand.child),
-                onPressed: _joining ? null : _join,
-                child: _joining
-                    ? const SizedBox.square(
-                        dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Connect'),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );

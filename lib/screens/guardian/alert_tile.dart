@@ -5,6 +5,7 @@ import '../../models/alert.dart';
 import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/test_badge.dart';
 
 class AlertTile extends StatelessWidget {
   const AlertTile({super.key, required this.alert, required this.onTap});
@@ -47,7 +48,10 @@ class AlertTile extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              SeverityChip(a.severity, repeated: a.repeated, dense: true),
+                              if (a.isTest)
+                                const TestBadge()
+                              else
+                                SeverityChip(a.severity, repeated: a.repeated, dense: true),
                               const SizedBox(width: Space.sm),
                               Expanded(
                                 child: Text(

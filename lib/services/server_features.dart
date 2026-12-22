@@ -33,6 +33,10 @@ class ServerFeatures {
   static const guardians = 'GET /family/guardians';
   static const devices = 'GET /family/devices';
   static const childConfig = 'GET /family/child-config';
+  // night round
+  static const testAlert = 'POST /alerts/test';
+  static const senders = 'GET /alerts/senders';
+  static const digest = 'GET /alerts/digest';
 
   static const _kCache = 'server_features_v2';
   static const _kCacheAt = 'server_features_at_v2';

@@ -22,15 +22,23 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out?'),
+        icon: child ? const Icon(Icons.shield_outlined) : null,
+        title: Text(child ? 'Stop protection on this phone?' : 'Sign out?'),
         content: Text(child
-            ? 'Protection on this phone stops until you sign in again. '
-                'Your guardian will be able to see that it is off.'
+            ? 'Signing out unpairs this phone. CyberBully Guard stops checking messages here, '
+                'and anything still waiting to be sent is dropped.\n\n'
+                'Your guardian will see that protection is off. To turn it back on, sign in again '
+                'on this phone.'
             : 'You will stop receiving alerts on this phone until you sign in again.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton.tonal(
-              onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+          child
+              ? FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Sign out and stop'))
+              : FilledButton.tonal(
+                  onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
         ],
       ),
     );

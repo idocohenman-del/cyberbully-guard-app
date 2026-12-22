@@ -124,6 +124,10 @@ class Session {
   static Future<void> setFamilyId(String id) async =>
       (await SharedPreferences.getInstance()).setString(_kFamilyId, id);
 
+  /// The server says this child is in no family (never joined, or removed).
+  static Future<void> clearFamilyId() async =>
+      (await SharedPreferences.getInstance()).remove(_kFamilyId);
+
   /// Clears the login. Other preferences (theme, privacy toggles) are kept.
   /// [keepDevice]: an expired UI session must not stop protection: the native
   /// sender keeps its device token, and the next sign-in re-pairs (`replaces`).

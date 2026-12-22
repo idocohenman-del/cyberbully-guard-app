@@ -110,6 +110,7 @@ class WeeklyStats {
 
     for (final a in alerts) {
       if (!a.isRead) unread++;
+      if (a.isTest) continue; // "Test protection" alerts: visible, but not counted
       final t = a.timestamp;
       if (!t.isBefore(weekStart)) {
         thisWeek++;
