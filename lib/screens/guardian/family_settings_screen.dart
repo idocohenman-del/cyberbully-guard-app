@@ -130,6 +130,7 @@ class _FamilySettingsScreenState extends State<FamilySettingsScreen> {
         final leave = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            icon: const Icon(Icons.undo),
             title: const Text('Discard changes?'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep editing')),

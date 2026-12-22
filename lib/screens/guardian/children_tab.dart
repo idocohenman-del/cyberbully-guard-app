@@ -64,6 +64,7 @@ class ChildrenTab extends StatelessWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
+                        icon: const Icon(Icons.autorenew),
                         title: const Text('Make a new invite code?'),
                         content: const Text('The old code stops working. Children already linked stay linked.'),
                         actions: [
@@ -349,6 +350,7 @@ class _RegisteredTile extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.delete_outline),
         title: Text('Delete $name\'s profile?'),
         content: const Text('You can add it again later.'),
         actions: [

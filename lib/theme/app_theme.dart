@@ -538,6 +538,7 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
+        iconColor: scheme.primary,
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: Radii.hero),

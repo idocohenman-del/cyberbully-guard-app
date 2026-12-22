@@ -68,6 +68,7 @@ class _AlertsSearchBarState extends State<AlertsSearchBar> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.done_all),
         title: Text('Mark $n alert${n == 1 ? '' : 's'} as read?'),
         content: Text(ctrl.filter.isEmpty
             ? 'Every unread alert is marked as read. Their review status doesn\'t change.'

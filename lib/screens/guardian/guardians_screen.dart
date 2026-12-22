@@ -86,6 +86,7 @@ class _GuardiansScreenState extends State<GuardiansScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: Icon(leaving ? Icons.logout : Icons.person_remove_outlined),
         title: Text(leaving ? 'Leave this family?' : 'Remove ${g.name.isEmpty ? g.email : g.name}?'),
         content: Text(leaving
             ? 'You will stop seeing alerts and getting notifications for these children.'

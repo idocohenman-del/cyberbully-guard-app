@@ -141,6 +141,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.logout),
         title: const Text('Sign out?'),
         content: const Text('You can sign in with another account afterwards.'),
         actions: [
