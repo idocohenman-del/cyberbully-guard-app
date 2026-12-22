@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/native_actions.dart';
 import '../../services/protection_channel.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common.dart';
 
 /// Explains, step by step, how to turn on notification access, including the
 /// Android 13+ "Restricted setting" block that hits apps installed from an
@@ -27,10 +28,17 @@ class _AccessSheet extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor: context.brand.child,
-                child: Text('$n', style: context.text.labelMedium?.copyWith(color: Colors.white)),
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: context.brand.calmGradient,
+                ),
+                child: Text('$n',
+                    style: context.text.labelMedium
+                        ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(width: Space.md),
               Expanded(child: Text(text, style: context.text.bodyMedium)),
@@ -45,22 +53,33 @@ class _AccessSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Turn on notification access', style: context.text.titleLarge),
-            const SizedBox(height: Space.sm),
+            Row(
+              children: [
+                IconBadge(Icons.notifications_active_outlined, color: context.brand.child),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Text('Turn on notification access', style: context.text.titleLarge),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.md),
             Text(
               'CyberBully Guard reads new chat notifications on this phone so it can warn your '
               'guardian about hurtful ones. Safe messages are never stored.',
               style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: Space.lg),
-            step(1, 'Tap "Open settings" below.'),
-            step(2, 'Find CyberBully Guard in the list and tap it.'),
-            step(3, 'Switch on "Allow notification access" and confirm.'),
-            step(4, 'Come back here. The app checks again by itself.'),
+            FadeSlideIn(index: 1, child: step(1, 'Tap "Open settings" below.')),
+            FadeSlideIn(index: 2, child: step(2, 'Find CyberBully Guard in the list and tap it.')),
+            FadeSlideIn(
+                index: 3, child: step(3, 'Switch on "Allow notification access" and confirm.')),
+            FadeSlideIn(
+                index: 4, child: step(4, 'Come back here. The app checks again by itself.')),
             const SizedBox(height: Space.lg),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: context.brand.child),
               onPressed: () async {
+                tapFeedback();
                 await ProtectionChannel.openNotificationAccessSettings();
                 if (context.mounted) Navigator.pop(context);
               },
@@ -76,8 +95,8 @@ class _AccessSheet extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.lock_outline, size: 20, color: c.onSurfaceVariant),
-                        const SizedBox(width: Space.sm),
+                        IconBadge(Icons.lock_outline, color: context.brand.accent, size: 32),
+                        const SizedBox(width: Space.md),
                         Expanded(
                           child: Text('Switch greyed out or "Restricted setting"?',
                               style: context.text.titleSmall),
