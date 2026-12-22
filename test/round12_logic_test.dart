@@ -1,8 +1,10 @@
 // Round 12: diagnostics never contain personal data; model status labels.
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cyberbully_guard/models/test_alert.dart';
 import 'package:cyberbully_guard/services/diagnostics.dart';
 import 'package:cyberbully_guard/services/protection_channel.dart';
+import 'package:cyberbully_guard/services/protection_test.dart';
 
 void main() {
   final now = DateTime(2026, 12, 22, 12);
@@ -61,5 +63,15 @@ void main() {
     expect(modelStatusLabel(checked: true), 'Can\'t reach the server');
     expect(modelStatusLabel(checked: true, ready: true), 'Ready');
     expect(modelStatusLabel(checked: true, ready: false), 'Starting up');
+  });
+
+  test('test protection shows server version and model status', () {
+    const r = TestAlertResult(sent: true, notifiedGuardians: 1, modelOk: true, modelFlagged: true);
+    final checks = ProtectionTest.server(r, serverVersion: '0.5.0');
+    expect(checks.firstWhere((c) => c.id == 'server').detail, contains('Server version 0.5.0.'));
+    expect(checks.firstWhere((c) => c.id == 'model').detail, startsWith('Model status: ready.'));
+    const slow = TestAlertResult(sent: true, notifiedGuardians: 1, modelOk: false, modelFlagged: false);
+    expect(ProtectionTest.server(slow, serverVersion: '0.5.0')
+        .firstWhere((c) => c.id == 'model').detail, startsWith('Model status: starting up.'));
   });
 }
