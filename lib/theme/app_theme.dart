@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'transitions.dart';
+
 /// CyberBully Guard design system.
 ///
 /// One place for colours, spacing, radii, motion and type so every screen
@@ -398,11 +400,11 @@ abstract final class AppTheme {
       extensions: [SeverityColors.standard, brand],
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.android: SharedAxisPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.windows: SharedAxisPageTransitionsBuilder(),
         },
       ),
       appBarTheme: AppBarTheme(
