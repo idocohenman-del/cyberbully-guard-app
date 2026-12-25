@@ -1,6 +1,6 @@
-# CyberBully Guard (Android app)
+# CyberBully App (Android)
 
-CyberBully Guard helps families notice cyberbullying early. It runs on a child's Android phone. When the child receives a hurtful message in a chat or social app, a guardian gets an alert. They also get tools to talk about it: a conversation coach, check-ins and an "I need help" button. Safe messages are never stored, and detection runs on the project's own server and model.
+CyberBully App (shown on the phone as CyberBully Guard) helps families notice cyberbullying early. It runs on a child's Android phone. When the child receives a hurtful message in a chat or social app, a guardian gets an alert. They also get tools to talk about it: a conversation coach, check-ins and an "I need help" button. Safe messages are never stored, and detection runs on the project's own server and model.
 
 This repository is the Flutter app, with its native Android (Kotlin) part. The backend is a separate FastAPI service, `cyberbully-api`.
 
